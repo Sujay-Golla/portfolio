@@ -5,7 +5,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { bytes, json } from '../files.js';
-import { blank, picture } from '../pictures.js';
+import { blank, inTurn, picture, slowly } from '../pictures.js';
 import { quality } from '../quality.js';
 import { GROUPS, LIGHT, REFLECTIONS, SURFACE, SURFACES } from './first.js';
 import { photo } from './props.js';
@@ -14,11 +14,15 @@ import './shine.js';
 
 /** The average of each roughness picture, for cards that go without the picture itself. */
 const EVEN = { oak: 0.451, walnut: 0.585, plaster: 0.909, carpet: 0.629 };
-const nextFrame = () => new Promise((r) => { setTimeout(r, 30); });
 
 /** The still part of the room. `ready` brings it with small light maps and plain surfaces; `refine` then swaps in the rest. */
 export function bakedRoom(renderer, covers) {
-  const load = (o, g, size) => picture(LIGHT(o, g, size), { srgb: false, sharp: 4 });
+  const load = (o, g, size, patient) => {
+    const t = picture(LIGHT(o, g, size), { srgb: false, sharp: 4, patient });
+    // `both` joins the lamp and strips into one picture at full size and drops them, so they need no smaller sizes of their own.
+    if (g !== 'room') Object.assign(t, { generateMipmaps: false, minFilter: THREE.LinearFilter });
+    return t;
+  };
   const cubes = picture(REFLECTIONS, { srgb: false, sharp: 1 });
   cubes.generateMipmaps = false;
   cubes.minFilter = THREE.LinearFilter;
@@ -31,20 +35,17 @@ export function bakedRoom(renderer, covers) {
   const relief = [];
   const cuts = [];
 
-  /** Fetches the sharper light, and the bumps in the wood, plaster and carpet, and hands them to the graphics card one at a time. */
-  const refine = async (size, lean) => {
-    for (const set of ['solid', 'flat']) {
-      const [lamp, room, strip] = await Promise.all(GROUPS.map((g) => load(set, g, size).ready));
-      for (const t of [lamp, strip]) { renderer.initTexture(t); await nextFrame(); }
-      both(set, lamp, strip);
-      await nextFrame();
-      renderer.initTexture(room);
-      light[`${set}-room`].value.dispose();
-      light[`${set}-room`].value = room;
-      await nextFrame();
-    }
-    if (!lean) await roughen();
-  };
+  const bumps = (n) => ['n', 'r'].map((k) => `room/surface/${n}-${k}.webp`);
+  /** Swaps in the sharper light, and the bumps in the wood, plaster and carpet. */
+  const refine = (size, lean) => Promise.all([...['solid', 'flat'].map(async (set) => {
+    const [lamp, room, strip] = await Promise.all(GROUPS.map((g) => load(set, g, size, true).ready));
+    await Promise.all([lamp, room, strip].map((t) => slowly(renderer, t)));
+    await inTurn(() => both(set, lamp, strip));
+    light[`${set}-room`].value.dispose();
+    light[`${set}-room`].value = room;
+  }), lean ? null : roughen()]);
+  /** The files that takes, for downloading them ahead. */
+  const finer = (size, lean) => [...['solid', 'flat'].flatMap((set) => GROUPS.map((g) => LIGHT(set, g, size))), ...(lean ? [] : SURFACES.flatMap(bumps))];
   // The strips' light has no colour of its own, so it travels in the alpha of the lamp's: one picture fewer to read for every pixel.
   const join = new FullScreenQuad(new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending,
@@ -72,11 +73,11 @@ export function bakedRoom(renderer, covers) {
   const roughen = async () => {
     if (rough) return;
     rough = true;
-    for (const n of SURFACES) {
-      const pair = await Promise.all(['n', 'r'].map((k) => picture(`room/surface/${n}-${k}.webp`, { srgb: false, repeat: true }).ready));
-      for (const t of pair) { renderer.initTexture(t); await nextFrame(); }
+    await Promise.all(SURFACES.map(async (n) => {
+      const pair = await Promise.all(bumps(n).map((p) => picture(p, { srgb: false, repeat: true, patient: true }).ready));
+      await Promise.all(pair.map((t) => slowly(renderer, t)));
       for (const [m, name] of relief) if (name === n) [m.normalMap, m.roughnessMap] = pair;
-    }
+    }));
   };
 
   const dress = (m, set) => {
@@ -174,5 +175,5 @@ export function bakedRoom(renderer, covers) {
     }
     renderer.setRenderTarget(was);
   };
-  return { ready, mix, reflect, environment: cube.texture, passes: [join.material, blend.material], refine, roughen, kinds };
+  return { ready, mix, reflect, finer, environment: cube.texture, passes: [join.material, blend.material], refine, roughen, kinds };
 }

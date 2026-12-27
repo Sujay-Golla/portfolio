@@ -7,7 +7,8 @@ import { cover } from './cover.js';
 import { samples } from './samples.js';
 import { effort } from './shine.js';
 import { touch } from './touch.js';
-import { blank, picture, sharpen } from '../pictures.js';
+import { ahead } from '../files.js';
+import { blank, picture, sharpen, wanted } from '../pictures.js';
 import { Finish } from './finish.js';
 import { pace } from './pace.js';
 import { quality } from '../quality.js';
@@ -590,12 +591,14 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   render(0);
   mark('shown');
   onReady?.(stage);
+  // From here on the room only gets better. All of that downloads at once.
+  const finest = [speed.tier > 1 && !coarse ? 'fine' : '', quick()];
+  ahead([...still.finer(...finest), ...wanted()]);
   await rest;
   mark('complete');
   speed.watch();
-  pics = await Promise.all([...area.querySelectorAll('[data-shot]')].map((el) => picture(el.dataset.shot).ready.catch(() => null)));
-  await sharpen(renderer);
-  await still.refine(speed.tier > 1 && !coarse ? 'fine' : '', quick());
+  const photos = Promise.all([...area.querySelectorAll('[data-shot]')].map((el) => picture(el.dataset.shot).ready.catch(() => null))).then((all) => { pics = all; });
+  await Promise.all([still.refine(...finest).catch(() => {}), sharpen(renderer), photos]);
   mark('fine');
   stage.complete = true;
   if (!running) render(0);
