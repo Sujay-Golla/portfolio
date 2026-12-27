@@ -1,0 +1,80 @@
+---
+import Cover from '../components/Cover.astro';
+import Scene from '../components/Scene.astro';
+import Part from '../components/Part.astro';
+import Fig from '../components/Fig.astro';
+const { p, s } = Astro.props;
+const open = s();
+const motors = s('Choosing the motors');
+const marlin = s('Teaching Marlin about joints');
+const wrong = s('What went wrong');
+const next = s('Next');
+// Ratios from the BOM. Steps per degree, letters and limits from Configuration.h.
+const joints = [
+  ['yaw', 'Base', 'Turns the whole arm on its foot.', [['Drive', 'NEMA 17, 14:1'], ['Axis', 'X, ±180°'], ['Steps per degree', '124.44']]],
+  ['shoulder', 'Shoulder', 'Carries every other link, so it has the tallest gearbox. I estimated 27.7 N·m here with the arm stretched out.', [['Drive', 'NEMA 17, 51:1'], ['Axis', 'Z, ±90°'], ['Steps per degree', '453.33']]],
+  ['elbow', 'Elbow', 'Not driven yet. It needs a driver output and an axis of its own in the firmware.', [['Drive', 'NEMA 17, 19:1'], ['Axis', 'Not assigned']]],
+  ['roll', 'Wrist roll', 'A direct drive, after a design review took the gearbox out.', [['Drive', 'NEMA 23, direct'], ['Axis', 'A, ±180°'], ['Steps per degree', '8.89']]],
+  ['pitch', 'Wrist pitch', 'Tips the nozzle to meet the surface.', [['Drive', 'NEMA 23, direct'], ['Axis', 'Y, ±90°'], ['Steps per degree', '8.89']]],
+];
+const sliders = [['Base', -140, 140], ['Shoulder', -30, 85], ['Elbow', -35, 95], ['Wrist roll', -170, 170], ['Wrist pitch', -85, 85]];
+const prose = marlin.html.replace(/<table>[\s\S]*?<\/table>/, '');
+---
+<Cover p={p}>
+  <div class="controls"><div class="modes">
+    <button type="button" data-c="mode" value="follow" aria-pressed="true">Follow the cursor</button>
+    <button type="button" data-c="mode" value="print" aria-pressed="false">Preview a print</button>
+  </div><p class="soft small">The model is our CAD. The print is a simulation.</p></div>
+</Cover>
+
+<section class="wrap sect g">
+  <div class="c5 low"><Part s={open} big /></div>
+  <div class="c7"><Fig html={open.figs[0]} class="bleed wide" /></div>
+</section>
+
+<section class="walk">
+  <Scene id="dume" name="dume-joints" view="joints" />
+  <div class="steps wrap">
+    <div data-step="all"><h2 set:html={motors.title} /><div class="prose" set:html={motors.html} /></div>
+    {joints.map(([id, name, note, nums]) => (
+      <div data-step={id}>
+        <h3>{name}</h3><p>{note}</p>
+        <dl class="nums">{nums.map(([a, b]) => <Fragment><dt>{a}</dt><dd>{b}</dd></Fragment>)}</dl>
+      </div>
+    ))}
+  </div>
+</section>
+
+<section class="wrap sect g parts">
+  <div class="c4"><Fig html={motors.figs[0]} class="ex" /></div>
+  <div class="c8 low"><Fig html={motors.figs[1]} class="bleed" /></div>
+</section>
+
+<section class="full marlin" data-scene-root>
+  <div class="wrap g">
+    <div class="c5"><Part s={{ ...marlin, html: prose }} /></div>
+    <pre class="c7 code low">{`// Joint space: X/Y/Z/A are degrees
+//                          `}<b>base    pitch  shoulder  roll</b>{`
+#define DEFAULT_AXIS_STEPS_PER_UNIT  \\
+                         { `}<b>124.44</b>, <b>8.89</b>,  <b>453.33</b>,   <b>8.89</b>, 95 {`}
+#define DEFAULT_MAX_FEEDRATE  \\
+                         { 30,     30,    20,       30,   25 }
+
+`}<i>The pose on this page, as DUM-E would read it</i>{`
+`}<span class="on" data-c="gcode">G1</span></pre>
+    <div class="arm"><Scene id="dume" name="dume-pose" view="page" /></div>
+    <div class="joints controls">{sliders.map(([l, a, b]) => <label class="slide"><span>{l}</span><input type="range" min={a} max={b} step="0.5" value="0" data-c="joint" /><output>0°</output></label>)}</div>
+  </div>
+</section>
+
+<section class="wrap sect g">
+  <div class="c5"><Part s={wrong} /></div>
+  <div class="c5 f8"><Part s={next} /></div>
+</section>
+
+<style>
+  .parts :global(.ex img) { max-height: 760px; width: auto; margin-inline: auto; }
+  .marlin .code { font-size: clamp(13px, 1.05vw, 15px); }
+  .arm { height: clamp(380px, 46vw, 640px); }
+  .arm :global(.scene) { height: 100%; }
+</style>

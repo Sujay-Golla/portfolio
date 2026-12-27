@@ -1,0 +1,64 @@
+{
+ "files": [
+  "koganeee/cad/Head v3.step",
+  "koganeee/cad/Body.step",
+  "koganeee/cad/Nose.step",
+  "koganeee/cad/Tail.step",
+  "koganeee/cad/Wings.step"
+ ],
+ "out": "kogshell.glb",
+ "tol": 0.08,
+ "ang": 0.12,
+ "rules": [
+  [
+   "Top head",
+   "top",
+   "shell"
+  ],
+  [
+   "Bottom head",
+   "bottom",
+   "shell"
+  ],
+  [
+   "Screen Mount",
+   "screen",
+   "shell"
+  ],
+  [
+   "Pulley bar",
+   "screen",
+   "steel"
+  ],
+  [
+   "Upper body",
+   "bodyu",
+   "shell"
+  ],
+  [
+   "Lower body",
+   "bodyl",
+   "shell"
+  ],
+  [
+   "Nose",
+   "nose",
+   "shell"
+  ],
+  [
+   "Tail",
+   "tail",
+   "dark"
+  ],
+  [
+   "Right Wing",
+   "wingr",
+   "shell"
+  ],
+  [
+   "Left Wing",
+   "wingl",
+   "shell"
+  ]
+ ]
+}

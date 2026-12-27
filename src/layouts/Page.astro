@@ -1,0 +1,73 @@
+---
+import '../styles/site.css';
+import Graphics from '../components/Graphics.astro';
+import { site, url } from '../lib.js';
+const { title, description = site.description, image = '/og.jpg', active, noindex = false, band, home = false } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const full = title ? `${title} | ${site.name}` : site.name;
+const nav = [['/#work', 'Work'], ['/devlog/', 'Devlog'], ['/resume/', 'Resume']];
+---
+<!doctype html>
+<html lang="en" class="simple">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta name="theme-color" content="#0c0d10" />
+    <link rel="icon" href={url('/favicon.svg')} type="image/svg+xml" />
+    <meta property="og:title" content={full} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={new URL(url(image), Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    {noindex && <meta name="robots" content="noindex" />}
+    <script is:inline>
+      // The plain page is the default. This switches to 3D before anything is drawn, if the visitor's machine can do it
+      // on a graphics card and they haven't picked Low or asked their browser to save data.
+      (() => {
+        let [pick, can] = [null, null];
+        try { pick = localStorage.getItem('graphics'); can = sessionStorage.getItem('3d'); } catch { /* private window */ }
+        if (pick === 'low' || (pick !== 'high' && navigator.connection?.saveData)) return;
+        if (can === null) {
+          const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: pick !== 'high' });
+          const info = gl?.getExtension('WEBGL_debug_renderer_info');
+          const software = pick !== 'high' && info && /swiftshader|llvmpipe|basic render/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+          can = gl && !software ? 'yes' : 'no';
+          gl?.getExtension('WEBGL_lose_context')?.loseContext();
+          try { sessionStorage.setItem('3d', can); } catch { /* private window */ }
+        }
+        if (can === 'yes') document.documentElement.classList.remove('simple');
+      })();
+    </script>
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class:list={['masthead', (band || home) && 'over', home && 'home']}><div class="top wrap">
+      <a class="name" href={url('/')}>{site.name}</a>
+      <nav aria-label="Main">
+        {nav.map(([href, label]) => <a href={url(href)} aria-current={active === label ? 'page' : undefined}>{label}</a>)}
+        <a href={`mailto:${site.email}`}>Email</a>
+      </nav>
+    </div></header>
+    <main id="main"><slot /></main>
+    <footer class="foot">
+      <div class="wrap">
+        <p class="big">{site.availability}.</p>
+        <ul>
+          <li><a href={`mailto:${site.email}`}>{site.email}</a></li>
+          <li><a href={site.linkedin}>LinkedIn</a></li>
+          <li><a href={site.github}>GitHub</a></li>
+          <li><a href={url('/resume/')}>Resume</a></li>
+        </ul>
+        {!home && <Graphics />}
+      </div>
+    </footer>
+    <script>
+      import '../scripts/boot.js';
+    </script>
+  </body>
+</html>

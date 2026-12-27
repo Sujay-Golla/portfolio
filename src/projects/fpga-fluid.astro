@@ -1,0 +1,41 @@
+---
+import Cover from '../components/Cover.astro';
+import Scene from '../components/Scene.astro';
+import Controls from '../components/Controls.astro';
+import Part from '../components/Part.astro';
+const { p, s } = Astro.props;
+const open = s();
+const all = s('All at once');
+const drop = s('Never losing a drop');
+---
+<Cover p={p} scene="matrix"><Controls id="fluid" /></Cover>
+
+<section class="wrap sect g"><div class="c8"><Part s={open} big /></div></section>
+
+<section class="wrap sect g">
+  <div class="c4 mid"><Part s={all}><p class="small soft">Slowed down. On the board each block is one clock cycle.</p></Part></div>
+  <div class="c7 f6"><div class="flowplot"><Scene id="flows" /></div></div>
+</section>
+
+<section class="full">
+  <div class="wrap g">
+    <div class="c5"><Part s={drop} /></div>
+    <pre class="c7 code low"><i>// physics_engine.sv, one of 56 vertical edges</i>{`
+wire signed [HEIGHT_BITS:0] delta = h_top - h_bottom + y_bias;
+wire signed [HEIGHT_BITS:0] raw   = delta >>> DIFFUSION_SHIFT;
+
+`}<i>// a cell gives away at most a quarter in each direction</i>{`
+wire signed [HEIGHT_BITS:0] max_pos = {1'b0, `}<b>height[vr][vc] &gt;&gt; 2</b>{`};
+wire signed [HEIGHT_BITS:0] max_neg = {1'b0, `}<b>height[vr+1][vc] &gt;&gt; 2</b>{`};
+
+assign vflow_comb[vr][vc] = (raw > max_pos)  ? max_pos  :
+                            (raw < -max_neg) ? -max_neg :
+                            raw;`}</pre>
+  </div>
+</section>
+
+<style>
+  .flowplot { height: clamp(440px, 52vw, 740px); }
+  .flowplot :global(.scene) { height: 100%; }
+  .part .small { margin-top: 16px; }
+</style>

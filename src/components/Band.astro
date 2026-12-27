@@ -1,0 +1,10 @@
+---
+import { url } from '../lib.js';
+const { p, text } = Astro.props;
+---
+<div class="text">
+  <h2>{p.data.title}</h2>
+  <p>{text}</p>
+  <p class="soft">{p.data.status}</p>
+  <p class="go"><a href={url(`/projects/${p.id}/`)}>Read about {p.data.short ?? p.data.title}</a><slot /></p>
+</div>

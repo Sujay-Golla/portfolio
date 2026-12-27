@@ -1,0 +1,30 @@
+---
+// What every project page ends with: text no layout placed, its devlogs, and the next project.
+import { url, day, devlog } from '../lib.js';
+const { p, next, s } = Astro.props;
+const logs = (await devlog()).filter((l) => l.data.project?.id === p.id);
+const n = next.data;
+const still = n.still ?? (n.scene && !['fluid', 'ardb'].includes(n.scene) ? `/posters/${n.scene}.webp` : n.cover);
+---
+{s.rest().map((x) => (
+  <section class="wrap sect"><div class="prose">{x.title && <h2 set:html={x.title} />}<Fragment set:html={x.html} />{x.figs.map((f) => <Fragment set:html={f} />)}</div></section>
+))}
+{logs.length > 0 && (
+  <section class="wrap sect">
+    <h2>Build notes</h2>
+    <ul class="notes">
+      {logs.map((l) => (
+        <li><a href={url(`/devlog/${l.id}/`)}>
+          {l.data.images[0] && <img src={url(l.data.images[0].src)} alt="" loading="lazy" />}
+          <h3>{l.data.title}</h3><p class="soft">{day(l.data.date)}</p>
+        </a></li>
+      ))}
+    </ul>
+  </section>
+)}
+<a class="onward on-dark" style={`--band:${next.data.band}`} href={url(`/projects/${next.id}/`)}>
+  <div class="wrap">
+    <div><p>Next project</p><h2>{next.data.title.split(' ').map((w, i) => <Fragment>{i > 0 && ' '}{w.includes('-') ? <span class="nb">{w}</span> : w}</Fragment>)}</h2></div>
+    {still && <img class:list={[n.still || n.scene ? 'cut' : 'photo']} src={url(still)} alt="" loading="lazy" />}
+  </div>
+</a>

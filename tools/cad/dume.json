@@ -1,0 +1,212 @@
+{
+ "files": [
+  "dume/CAD/DUM-E Assembly.step"
+ ],
+ "out": "dume.glb",
+ "tol": 0.15,
+ "ang": 0.2,
+ "rules": [
+  [
+   "Spool stand",
+   "spool",
+   "print"
+  ],
+  [
+   "Bottom Base.*",
+   "base",
+   "print"
+  ],
+  [
+   "Screen",
+   "base",
+   "dark"
+  ],
+  [
+   "Makeshift motherboard",
+   "base",
+   "board"
+  ],
+  [
+   "4x10x4mm Bearing",
+   "base",
+   "steel"
+  ],
+  [
+   "Nema17 45 N cm",
+   "base",
+   "motor",
+   {
+    "z": [
+     0,
+     110
+    ]
+   },
+   {
+    "dec": 0.84
+   }
+  ],
+  [
+   "Timing Belt Idler Pulley",
+   "base",
+   "steel",
+   {
+    "z": [
+     0,
+     135
+    ]
+   },
+   {
+    "dec": 0.96
+   }
+  ],
+  [
+   "Base",
+   "yaw",
+   "print"
+  ],
+  [
+   "Makeshift power supply",
+   "yaw",
+   "steel"
+  ],
+  [
+   "18x30x7mm Bearing",
+   "base",
+   "steel",
+   {
+    "z": [
+     0,
+     150
+    ]
+   }
+  ],
+  [
+   "18x30x7mm Bearing",
+   "yaw",
+   "steel",
+   {
+    "z": [
+     150,
+     330
+    ]
+   }
+  ],
+  [
+   "Nema 17 50-1.*",
+   "yaw",
+   "motor",
+   null,
+   {
+    "dec": 0.84
+   }
+  ],
+  [
+   "Nema17 45 N cm",
+   "yaw",
+   "motor",
+   {
+    "z": [
+     110,
+     250
+    ]
+   },
+   {
+    "dec": 0.84
+   }
+  ],
+  [
+   "Timing Belt Idler Pulley",
+   "yaw",
+   "steel",
+   {
+    "z": [
+     135,
+     250
+    ]
+   },
+   {
+    "dec": 0.96
+   }
+  ],
+  [
+   "J1 Base New|J1 Base Mount|J1",
+   "shoulder",
+   "print"
+  ],
+  [
+   "Nema17 45 N cm",
+   "shoulder",
+   "motor",
+   null,
+   {
+    "dec": 0.84
+   }
+  ],
+  [
+   "Timing Belt Idler Pulley",
+   "shoulder",
+   "steel",
+   null,
+   {
+    "dec": 0.96
+   }
+  ],
+  [
+   "18x30x7mm Bearing",
+   "shoulder",
+   "steel"
+  ],
+  [
+   "J2|J2 Mount.*|Wrist Roll",
+   "elbow",
+   "print"
+  ],
+  [
+   "Nema 23.*",
+   "elbow",
+   "motor",
+   {
+    "z": [
+     600,
+     700
+    ]
+   },
+   {
+    "dec": 0.84
+   }
+  ],
+  [
+   "Wrist Pitch mount",
+   "roll",
+   "print"
+  ],
+  [
+   "Nema 23.*",
+   "roll",
+   "motor",
+   null,
+   {
+    "dec": 0.84
+   }
+  ],
+  [
+   "Wrist Pitch End",
+   "pitch",
+   "print"
+  ],
+  [
+   "Extruder",
+   "pitch",
+   "dark"
+  ],
+  [
+   "Nema17.*",
+   "x",
+   "motor",
+   null,
+   {
+    "dec": 0.84
+   }
+  ]
+ ]
+}

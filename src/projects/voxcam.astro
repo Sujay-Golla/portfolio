@@ -1,0 +1,28 @@
+---
+import Cover from '../components/Cover.astro';
+import Scene from '../components/Scene.astro';
+import Part from '../components/Part.astro';
+const { p, s } = Astro.props;
+const open = s();
+const how = s('From video to surface');
+---
+<Cover p={p} scene="voxcam">
+  <div class="controls">
+    <label class="slide"><span>Points to surface</span><input type="range" min="0" max="1" step="0.001" value="0.45" data-c="close" /></label>
+    <p class="soft small">An illustration on the CAD of my drone's shell. It isn't a Voxcam scan.</p>
+  </div>
+</Cover>
+
+<section class="wrap sect g"><div class="c8"><Part s={open} big /></div></section>
+
+<section class="full">
+  <div class="wrap"><div class="pour"><Scene id="leak" /></div></div>
+</section>
+
+<section class="wrap sect g"><div class="c7 f6"><Part s={how} /></div></section>
+
+<style>
+  .pour { height: clamp(380px, 40vw, 580px); }
+  .pour :global(.scene) { height: 100%; }
+  @media (max-width: 700px) { .pour { height: 660px; } }
+</style>

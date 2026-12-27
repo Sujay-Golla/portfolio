@@ -1,0 +1,121 @@
+{
+ "files": [
+  "Gift-Of-Time/CAD/Full clock assembly.step"
+ ],
+ "out": "clock.glb",
+ "tol": 0.15,
+ "ang": 0.2,
+ "rules": [
+  [
+   "Makeshift button|Button mount",
+   null,
+   null
+  ],
+  [
+   "Minute Hand",
+   "minute",
+   "hand",
+   {
+    "x": [
+     380,
+     394
+    ],
+    "z": [
+     46,
+     95
+    ]
+   },
+   {
+    "tol": 0.05,
+    "origin": [
+     387,
+     0,
+     51
+    ],
+    "once": 0
+   }
+  ],
+  [
+   "Minute Hand",
+   null,
+   null
+  ],
+  [
+   "Hour Hand",
+   "hour",
+   "hand",
+   {
+    "x": [
+     380,
+     430
+    ],
+    "z": [
+     -60,
+     -40
+    ]
+   },
+   {
+    "tol": 0.05,
+    "origin": [
+     387,
+     0,
+     -49
+    ]
+   }
+  ],
+  [
+   "Hour Hand",
+   null,
+   null
+  ],
+  [
+   "Clock Body",
+   "face",
+   "black"
+  ],
+  [
+   "Vertical.*|Horizontal.*",
+   "frame",
+   "black"
+  ],
+  [
+   "Makeshift wood.*",
+   "back",
+   "wood"
+  ],
+  [
+   "Servo",
+   "servos",
+   "servo",
+   null,
+   {
+    "dec": 0.24,
+    "tol": 0.4
+   }
+  ],
+  [
+   ".*Gear.*",
+   "gears",
+   "gear",
+   null,
+   {
+    "dec": 0.4,
+    "tol": 0.3
+   }
+  ],
+  [
+   "Makeshift LCD.*",
+   "frame",
+   "screen"
+  ],
+  [
+   ".*",
+   "elec",
+   "board",
+   null,
+   {
+    "dec": 0.6
+   }
+  ]
+ ]
+}

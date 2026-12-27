@@ -1,0 +1,178 @@
+{
+ "files": [
+  "boxing-sim-outpost/CAD/full-assembly.step"
+ ],
+ "out": "boxing.glb",
+ "tol": 0.05,
+ "ang": 0.2,
+ "rules": [
+  [
+   "Part 1",
+   "mount",
+   "print2",
+   {
+    "y": [
+     0,
+     10
+    ]
+   }
+  ],
+  [
+   "M4 Screw",
+   "mount",
+   "steel"
+  ],
+  [
+   "Servo.*",
+   "mount",
+   "servo",
+   {
+    "y": [
+     0,
+     30
+    ]
+   },
+   {
+    "colour": true,
+    "tol": 0.05,
+    "ang": 0.3
+   }
+  ],
+  [
+   "Servo.*",
+   "ldisc",
+   "servo",
+   {
+    "x": [
+     -300,
+     0
+    ]
+   },
+   {
+    "colour": true,
+    "tol": 0.05,
+    "ang": 0.3
+   }
+  ],
+  [
+   "Servo.*",
+   "rdisc",
+   "servo",
+   {
+    "x": [
+     0,
+     300
+    ]
+   },
+   {
+    "colour": true,
+    "tol": 0.05,
+    "ang": 0.3
+   }
+  ],
+  [
+   "Part 2.*",
+   "ldisc",
+   "print2",
+   {
+    "x": [
+     -300,
+     0
+    ],
+    "z": [
+     -3,
+     3
+    ]
+   },
+   {}
+  ],
+  [
+   "Part 2.*",
+   "rdisc",
+   "print2",
+   {
+    "x": [
+     0,
+     300
+    ],
+    "z": [
+     -3,
+     3
+    ]
+   },
+   {}
+  ],
+  [
+   "to print|to print-Mirrored|Part 1",
+   "lup",
+   "print",
+   {
+    "x": [
+     -300,
+     0
+    ]
+   },
+   {}
+  ],
+  [
+   "to print|to print-Mirrored|Part 1",
+   "rup",
+   "print",
+   {
+    "x": [
+     0,
+     300
+    ]
+   },
+   {}
+  ],
+  [
+   "to print.*|Part 6",
+   "lfore",
+   "print",
+   {
+    "x": [
+     -300,
+     0
+    ]
+   },
+   {}
+  ],
+  [
+   "to print.*|Part 6",
+   "rfore",
+   "print",
+   {
+    "x": [
+     0,
+     300
+    ]
+   },
+   {}
+  ],
+  [
+   ".*",
+   "lup",
+   "steel",
+   {
+    "x": [
+     -300,
+     0
+    ]
+   },
+   {}
+  ],
+  [
+   ".*",
+   "rup",
+   "steel",
+   {
+    "x": [
+     0,
+     300
+    ]
+   },
+   {}
+  ]
+ ]
+}

@@ -1,0 +1,76 @@
+{
+ "files": [
+  "koganeee/pcb/FC/FC.step"
+ ],
+ "out": "fc.glb",
+ "tol": 0.02,
+ "ang": 0.3,
+ "rules": [
+  [
+   "J\\d+",
+   "conn",
+   "conn",
+   null,
+   {}
+  ],
+  [
+   "USB1|Card1",
+   "usb",
+   "can",
+   null,
+   {}
+  ],
+  [
+   "FPC1",
+   "cam",
+   "conn",
+   null,
+   {}
+  ],
+  [
+   "SW\\d",
+   "sw",
+   "chip",
+   null,
+   {}
+  ],
+  [
+   "U\\d+",
+   "ics",
+   "chip",
+   null,
+   {}
+  ],
+  [
+   "L\\d",
+   "power",
+   "chip"
+  ],
+  [
+   "Q\\d|D\\d|F\\d",
+   "power",
+   "chip"
+  ],
+  [
+   "X\\d",
+   "ics",
+   "can"
+  ],
+  [
+   "[CR]\\d+",
+   "passive",
+   "passive",
+   null,
+   {
+    "tol": 0.2,
+    "ang": 0.8
+   }
+  ],
+  [
+   ".*",
+   "pcb",
+   "pcb"
+  ]
+ ],
+ "colour": true
+}

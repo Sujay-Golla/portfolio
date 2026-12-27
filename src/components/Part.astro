@@ -1,0 +1,11 @@
+---
+// One section of a project's Markdown: its heading and text, without the pictures.
+const { s, big = false } = Astro.props;
+---
+{(s.html || s.title) && (
+  <div class:list={['part', big && 'big']}>
+    {s.title && <h2 set:html={s.title} />}
+    <div class="prose" set:html={s.html} />
+    <slot />
+  </div>
+)}

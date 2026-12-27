@@ -1,0 +1,96 @@
+---
+import Cover from '../components/Cover.astro';
+import Scene from '../components/Scene.astro';
+import Part from '../components/Part.astro';
+import Fig from '../components/Fig.astro';
+const { p, s } = Astro.props;
+const open = s();
+const two = s('Two processors');
+const where = s('Knowing where things are');
+const voice = s('Voice');
+const first = s('The first flight');
+const flies = [['Gyro and accelerometer', 'SPI'], ['Height sensor', 'I²C'], ['Radio receiver', 'CRSF'], ['Four motors', 'DShot300']];
+const helps = [['Laptop', 'Wi-Fi'], ['Touch screen', 'SPI'], ['Microphone', 'I²S'], ['Screen servo', 'PWM']];
+---
+<Cover p={p} tall><p class="soft" data-scroll-hint>Scroll to take it apart</p></Cover>
+
+<section class="wrap sect g">
+  <div class="c7 f2"><Part s={open} big /></div>
+</section>
+<section class="wrap g photos">
+  <div class="c5"><Fig html={open.figs[0]} class="tall" /></div>
+  <div class="c7 low"><Fig html={open.figs[1]} class="bleed" /></div>
+  <div class="c9 f4"><Fig html={open.figs[2]} class="bleed" /></div>
+</section>
+
+<section class="full">
+  <div class="wrap g">
+    <div class="c5"><h2 class="big" set:html={two.title} /></div>
+    <div class="c6 f7 prose" set:html={two.html} />
+    <div class="chips" role="img" aria-label="The STM32 flies the drone and the ESP32 runs the assistant. One serial link joins them.">
+      <ul class="left">{flies.map(([a, b]) => <li><span>{a}</span><small>{b}</small></li>)}</ul>
+      <div class="chip fly"><strong>STM32F722</strong><span>Flies. Runs iNAV.</span></div>
+      <div class="wire"><i></i><span>MAVLink over UART</span></div>
+      <div class="chip talk"><strong>ESP32-S3</strong><span>Talks. Runs ESP-IDF.</span></div>
+      <ul class="right">{helps.map(([a, b]) => <li><small>{b}</small><span>{a}</span></li>)}</ul>
+    </div>
+  </div>
+</section>
+
+<section class="wrap sect g">
+  <div class="c4"><Part s={where} /></div>
+  <div class="c8" data-scene-root>
+    <div class="roomplot"><Scene id="room" /></div>
+    <p class="small soft">A drawing of the room I planned for, with simulated readings and a working filter. Walk around with your cursor or finger.</p>
+  </div>
+</section>
+
+<section class="wrap sect g voice">
+  <div class="c5"><Fig html={voice.figs[0]} class="tall" /></div>
+  <div class="c6 f7 stack low"><Part s={voice} /><Fig html={voice.figs[1]} class="bleed" /></div>
+</section>
+
+<section class="full air">
+  <div class="wrap g">
+    <div class="c7"><div class="airplot"><Scene id="airflow" /></div></div>
+    <div class="c5 mid"><Part s={first} /></div>
+  </div>
+</section>
+
+<style>
+  .photos { padding-top: clamp(40px, 5vw, 72px); row-gap: clamp(32px, 5vw, 72px); }
+  .big { font-size: clamp(32px, 4vw, 54px); letter-spacing: -0.022em; line-height: 1.04; }
+  .chips { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(190px, 1.1fr) minmax(150px, 0.8fr) minmax(190px, 1.1fr) minmax(130px, 1fr); align-items: stretch; margin-top: 40px; }
+  .chips ul { list-style: none; margin: 0; padding: 0; display: grid; }
+  .chips li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; align-self: center; position: relative; padding-block: 16px; border-bottom: 2px solid #2fa3f0; }
+  .chips .right li { border-color: #ff7a1a; }
+  .left li span { padding-right: 4px; }
+  .left small { padding-right: 12px; }
+  .right small { padding-left: 12px; }
+  .right li span { text-align: right; }
+  .chips small { font-size: 14px; color: var(--soft); }
+  .chip { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 28px; min-height: 340px; }
+  .chip strong { font-size: clamp(24px, 2.2vw, 32px); font-weight: 640; font-stretch: 108%; line-height: 1.05; }
+  .fly { background: #0f77b4; color: #fff; }
+  .talk { background: #ff7a1a; color: #14161a; }
+  .wire { align-self: center; position: relative; height: 2px; background: #ece8df; }
+  .wire span { position: absolute; inset: 12px 0 auto; text-align: center; font-size: 15px; line-height: 1.3; padding-inline: 8px; }
+  .wire i { position: absolute; top: -5px; width: 12px; height: 12px; border-radius: 50%; background: #ece8df; animation: hop 2.6s cubic-bezier(0.5, 0, 0.5, 1) infinite alternate; }
+  @keyframes hop { from { left: 0; } to { left: calc(100% - 12px); } }
+  .roomplot { aspect-ratio: 1.98; }
+  .airplot { height: clamp(340px, 34vw, 480px); }
+  .roomplot :global(.scene), .airplot :global(.scene) { height: 100%; }
+  .roomplot + p { margin-top: 12px; }
+  @media (max-width: 1100px) {
+    .chips { grid-template-columns: minmax(0, 1fr); }
+    .chip { min-height: 0; order: 1; }
+    .left { order: 0; } .wire { order: 2; height: 74px; width: 2px; margin-inline: 40px; }
+    .wire span { inset: 22px auto auto 20px; white-space: nowrap; }
+    .wire i { left: -5px; top: 0; animation-name: drop; }
+    .talk { order: 3; } .right { order: 4; }
+    .left li:last-child, .right li:last-child { border: 0; }
+    @keyframes drop { from { top: 0; } to { top: calc(100% - 12px); } }
+  }
+  @media (max-width: 900px) { .airplot { height: 620px; }  }
+  @media (prefers-reduced-motion: reduce) { .wire i { animation: none; } }
+</style>

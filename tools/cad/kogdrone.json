@@ -1,0 +1,122 @@
+{
+ "files": [
+  "koganeee/cad/Drone Assembly.step"
+ ],
+ "out": "kogdrone.glb",
+ "tol": 0.06,
+ "ang": 0.2,
+ "rules": [
+  [
+   "Drone Frame",
+   "frame",
+   "frame"
+  ],
+  [
+   "Battery",
+   "battery",
+   "battery"
+  ],
+  [
+   "Motor",
+   "motors",
+   "motor",
+   null,
+   {
+    "dec": 1
+   }
+  ],
+  [
+   "Propeller",
+   "prop0",
+   "prop",
+   {
+    "x": [
+     50,
+     140
+    ]
+   }
+  ],
+  [
+   "Propeller",
+   "prop1",
+   "prop",
+   {
+    "x": [
+     -120,
+     -40
+    ]
+   }
+  ],
+  [
+   "Propeller",
+   "prop2",
+   "prop",
+   {
+    "y": [
+     50,
+     120
+    ]
+   }
+  ],
+  [
+   "Propeller",
+   "prop3",
+   "prop"
+  ],
+  [
+   "ESP32.*|ST_VL.*|TF-01.*|SMT.*",
+   "board",
+   "can",
+   null,
+   {
+    "colour": true,
+    "tol": 0.05,
+    "ang": 0.4
+   }
+  ],
+  [
+   "LQFP.*|SOT.*|BODY.*|IND.*|DIO.*|SMA.*|21-.*|2\\.200.*",
+   "board",
+   "chip",
+   null,
+   {
+    "colour": true,
+    "tol": 0.05,
+    "ang": 0.4
+   }
+  ],
+  [
+   "GT-USB.*|XF2M.*|.*button.*",
+   "board",
+   "conn",
+   null,
+   {
+    "colour": true,
+    "tol": 0.05,
+    "ang": 0.4
+   }
+  ],
+  [
+   "BO_.*|CAP.*|1210.*|2920.*|XTAL.*",
+   "board",
+   "passive",
+   null,
+   {
+    "colour": true,
+    "tol": 0.05,
+    "ang": 0.8
+   }
+  ],
+  [
+   ".*",
+   "board",
+   "pcb",
+   null,
+   {
+    "colour": true,
+    "tol": 0.05,
+    "ang": 0.4
+   }
+  ]
+ ]
+}

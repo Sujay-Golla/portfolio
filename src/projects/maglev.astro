@@ -1,0 +1,67 @@
+---
+import Cover from '../components/Cover.astro';
+import Scene from '../components/Scene.astro';
+import Controls from '../components/Controls.astro';
+import Part from '../components/Part.astro';
+const { p, s } = Astro.props;
+const open = s();
+const check = s('Checking the simulator first');
+const heat = s('Heat sets the limit');
+const next = s('Next');
+// From docs/validation.md and the replication summaries in the simulator's repository.
+const checks = [
+  ['Power to hover', 'Jansen 2008', 50, 49, 'W'],
+  ['Power while accelerating', 'Jansen 2008', 278, 247, 'W'],
+  ['Coil resistance', 'Berkelman 2013', 9, 8.9, 'Ω'],
+  ['Height range', 'Berkelman 2013', 25, 25, 'mm'],
+  ['Best magnet width ratio', 'Kuijpers 2023', 0.642, 0.65, ''],
+  ['Roll before it drops', 'Berkelman 2013', 40, 60, '°'],
+];
+---
+<Cover p={p}><Controls id="maglev" /></Cover>
+
+<section class="wrap sect g"><div class="c8"><Part s={open} big /></div></section>
+
+<section class="full">
+  <div class="wrap"><div class="tileplot"><Scene id="tile" /></div></div>
+</section>
+
+<section class="wrap sect g">
+  <div class="c4 stick"><Part s={check} /></div>
+  <div class="c7 f6">
+    <table class="bars">
+      <thead><tr><th>Quantity</th><th>Paper</th><th>Ours</th><th>Ours ÷ paper</th></tr></thead>
+      <tbody>{checks.map(([a, src, x, y, u]) => (
+        <tr><th scope="row">{a}<small>{src}</small></th><td>{x}{u && ` ${u}`}</td><td>{y}{u && ` ${u}`}</td><td class="bar"><i class:list={[y / x > 1.2 && 'off']} style={`width:${((y / x) / 1.6 * 100).toFixed(1)}%`}></i></td></tr>
+      ))}</tbody>
+    </table>
+    <p class="small soft">The line marks a perfect match. Roll differs because their figure was capped by coil heating and ours is only the 3 A limit.</p>
+  </div>
+</section>
+
+<section class="full heatband">
+  <div class="wrap g">
+    <div class="c8"><div class="heatplot"><Scene id="heat" /></div></div>
+    <div class="c4 mid"><Part s={heat} /></div>
+  </div>
+</section>
+
+<section class="wrap sect g"><div class="c6 f7"><Part s={next} /></div></section>
+
+<style>
+  .tileplot { height: clamp(230px, 26vw, 400px); }
+  .heatplot { height: clamp(420px, 44vw, 620px); }
+  .tileplot :global(.scene), .heatplot :global(.scene) { height: 100%; }
+  .bars { width: 100%; border-collapse: collapse; }
+  .bars th, .bars td { text-align: left; font-weight: 400; padding: 17px 14px 17px 0; border-bottom: 1px solid var(--line); }
+  .bars tbody th { font-weight: 580; }
+  .bars small { display: block; font-weight: 400; font-size: 15px; color: var(--soft); }
+  .bars thead th { color: var(--soft); font-size: 15px; padding-block: 8px; }
+  .bars td { white-space: nowrap; }
+  .bars .bar { width: 38%; padding: 0; position: relative; }
+  .bar::after { content: ''; position: absolute; left: 62.5%; top: 0; bottom: 0; border-left: 2px solid #ece8df; }
+  .bar i { display: block; height: 22px; background: #c4713a; }
+  .bar i.off { background: #6b5f57; }
+  .bars + p { margin-top: 16px; }
+  @media (max-width: 560px) { .bars .bar { width: 24%; } .bars th, .bars td { padding-right: 8px; font-size: 15px; } }
+</style>

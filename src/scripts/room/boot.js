@@ -1,0 +1,146 @@
+// Connects the page to the room: scroll moves the camera, clicks move the page.
+import { clamp, smooth } from '../math.js';
+import { ahead } from '../files.js';
+import { simple } from '../quality.js';
+import { FIRST, SOON } from './first.js';
+
+const root = document.querySelector('[data-room]');
+const host = root?.querySelector('[data-gl]');
+
+if (root && host && !simple) {
+  ahead(FIRST);
+  ahead(SOON, 'low');
+  let els;
+  let names;
+  const read = () => {
+    els = [...root.querySelectorAll('[data-stop]')];
+    names = Object.fromEntries(els.map((el) => [el.dataset.stop, el.dataset.name]));
+    names.lamp = 'Lamp';
+    return els.map((el) => ({ id: el.dataset.stop }));
+  };
+  const tip = root.querySelector('[data-tip]');
+  const inspect = root.querySelector('[data-inspect]');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  const position = () => {
+    const mid = innerHeight / 2;
+    const c = els.map((el) => { const r = el.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
+    if (mid <= c[0]) return 0;
+    for (let i = 0; i < c.length - 1; i++) if (mid < c[i + 1]) return i + smooth(clamp(((mid - c[i]) / (c[i + 1] - c[i]) - 0.24) / 0.52, 0, 1));
+    return c.length - 1;
+  };
+  const goTo = (id) => {
+    const el = els.find((e) => e.dataset.stop === id);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    scrollTo({ top: scrollY + (r.top + r.bottom) / 2 - innerHeight / 2, behavior: still.matches ? 'auto' : 'smooth' });
+  };
+
+  const flipLabel = (back) => {
+    inspect.querySelectorAll('[data-face]').forEach((e) => { e.hidden = (e.dataset.face === 'back') !== back; });
+    inspect.querySelector('[data-flip]').textContent = back ? 'Show the front' : 'Flip it over';
+  };
+
+  let stage;
+  import('./index.js').then(({ default: room }) => room(host, {
+    stops: read(),
+    onReady: connect,
+    onApart(v) { const b = root.querySelector('[data-apart]'); if (b) b.textContent = v ? 'Put it back together' : 'Take it apart'; },
+    onPick: goTo,
+    onHover(id, x, y) {
+      const show = id && names[id] && id !== stage?.near;
+      tip.hidden = !show;
+      if (!show) return;
+      tip.textContent = names[id];
+      tip.style.transform = `translate(${x + 16}px, ${y + 18}px)`;
+    },
+    onFlip: flipLabel,
+    onInspect(id) {
+      inspect.hidden = !id;
+      root.classList.toggle('holding', !!id);
+      flipLabel(false);
+      if (id) inspect.querySelectorAll('[data-for]').forEach((e) => { e.hidden = e.dataset.for !== id; });
+    },
+  })).catch((err) => {
+    console.error('The room stopped loading', err);
+    // Nothing to show at all: use the plain page for the rest of this visit.
+    if (!stage) try { sessionStorage.setItem('3d', 'no'); location.reload(); } catch { /* the still picture stays */ }
+  });
+
+  // Called as soon as there is a room to look at. The still picture stays underneath until then.
+  function connect(s) {
+    stage = s;
+    window.__room = s;
+    const sync = () => {
+      const p = position();
+      s.go(p);
+      root.style.setProperty('--in', clamp(p * 2, 0, 1).toFixed(3));
+    };
+    addEventListener('scroll', sync, { passive: true });
+    addEventListener('resize', sync);
+    sync();
+    s.render(0);
+    root.classList.add('ready');
+    // Run whenever the room is on screen. Browsers are not reliable about announcing that: observers and frames can stay
+    // silent when a tab or frame that was hidden comes back. So this also looks for itself, twice a second.
+    const wake = () => { const r = host.getBoundingClientRect(); if (!document.hidden && r.bottom > 0 && r.top < innerHeight) s.start(); else s.stop(); };
+    for (const e of ['pageshow', 'focus', 'resize', 'scroll', 'pointerdown']) addEventListener(e, wake, { passive: true });
+    document.addEventListener('visibilitychange', wake);
+    setInterval(wake, 500);
+    wake();
+
+    root.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const d = b.dataset;
+      if (d.mood) {
+        const on = b.getAttribute('aria-pressed') !== 'true';
+        root.querySelectorAll('[data-mood]').forEach((x) => x.setAttribute('aria-pressed', x === b && on));
+        s.setMood(on ? d.mood : null);
+        if (still.matches) s.render(0);
+      } else if ('lamp' in d) s.setLamp(!s.lamp);
+      else if ('apart' in d) s.takeApart();
+      else if (d.hold) { if (s.held === d.hold) s.letGo(); else s.hold(d.hold); } else if ('drop' in d) s.letGo();
+      else if ('flip' in d) s.flip();
+      else if (d.turn) s.wearing?.steer(s.wearing.keys[d.turn]);
+    });
+
+    // Another role: the same room in a different order, so only the text is replaced and the room keeps running.
+    const absolute = (doc, base) => { for (const a of ['href', 'src', 'data-shot']) doc.querySelectorAll(`[${a}]`).forEach((el) => { const v = el.getAttribute(a); if (!v.startsWith('#')) el.setAttribute(a, new URL(v, base).href); }); };
+    let turn = 0;
+    const swap = async (href, push) => {
+      const mine = ++turn;
+      try {
+        const r = await fetch(href);
+        if (!r.ok) throw new Error(r.status);
+        const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+        const next = doc.querySelector('[data-room] .stops');
+        if (!next) throw new Error('not a role page');
+        if (mine !== turn) return;
+        s.letGo();
+        absolute(document, location.href);
+        absolute(doc, r.url || href);
+        if (push) history.pushState(null, '', href);
+        document.title = doc.title;
+        const mood = root.querySelector('[data-mood][aria-pressed=true]')?.dataset.mood;
+        root.querySelector('.stops').replaceWith(next);
+        next.querySelector(`[data-mood="${mood}"]`)?.setAttribute('aria-pressed', 'true');
+        next.querySelectorAll('[data-quality]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.quality === 'high'));
+        document.querySelectorAll('#main > .sect').forEach((el) => el.remove());
+        root.after(...doc.querySelectorAll('#main > .sect'));
+        s.setStops(read());
+        scrollTo({ top: 0, behavior: 'instant' });
+        sync();
+        next.querySelector('.switch [aria-current]')?.focus({ preventScroll: true });
+        if (still.matches) s.render(0);
+      } catch { location.href = href; }
+    };
+    root.addEventListener('click', (e) => {
+      const a = e.target.closest('.switch a');
+      if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      if (!a.hasAttribute('aria-current')) swap(a.href, true);
+    });
+    addEventListener('popstate', () => { if (!location.hash) swap(location.href, false); });
+  }
+}

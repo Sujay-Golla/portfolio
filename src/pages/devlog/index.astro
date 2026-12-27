@@ -1,0 +1,10 @@
+---
+import Page from '../../layouts/Page.astro';
+import Log from '../../components/Log.astro';
+import { devlog } from '../../lib.js';
+const logs = await devlog();
+---
+<Page title="Devlog" description="Build notes from Sujay Golla's robots, boards and firmware." active="Devlog">
+  <header class="wrap head"><h1>Devlog</h1><p class="lead">Notes from the bench, including the parts that went wrong.</p></header>
+  <div class="wrap logs">{logs.map((l) => <Log l={l} />)}</div>
+</Page>

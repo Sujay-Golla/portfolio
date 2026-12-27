@@ -1,0 +1,112 @@
+---
+import '../styles/site.css';
+import { site, url } from '../lib.js';
+const { owner, name } = site.repo;
+const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'";
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    {import.meta.env.PROD && <meta http-equiv="Content-Security-Policy" content={csp} />}
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Site admin</title>
+  </head>
+  <body>
+    <main class="desk">
+      <p class="bar"><a href={url('/')}>View the site</a></p>
+      <h1>Site admin</h1>
+      <p id="message" role="status"></p>
+
+      <form id="signin">
+        <label>GitHub access token<input name="token" type="password" autocomplete="off" required /></label>
+        <p>Use a <a href="https://github.com/settings/personal-access-tokens/new">fine-grained token</a> limited to {owner}/{name}, with Contents set to Read and write. It stays in this browser tab and is only sent to GitHub.</p>
+        <button type="submit">Sign in</button>
+      </form>
+
+      <div id="desk" hidden>
+        <div class="modes tabs">
+          <button type="button" data-tab="log" aria-pressed="true">New devlog</button>
+          <button type="button" data-tab="project" aria-pressed="false">New project</button>
+          <button type="button" data-tab="edit" aria-pressed="false">Edit</button>
+          <button type="button" id="signout">Sign out</button>
+        </div>
+
+        <form id="log" data-panel="log">
+          <label>Title<input name="title" required maxlength="100" /></label>
+          <div class="cols">
+            <label>Kind<select name="kind"><option value="devlog">Devlog</option><option value="ship">Ship</option></select></label>
+            <label>Project<select name="project" id="log-project"></select></label>
+            <label>Date<input name="date" type="date" required /></label>
+            <label>Hours<input name="hours" type="number" min="0" step="0.5" /></label>
+          </div>
+          <label>What happened<textarea name="body" rows="10" required></textarea></label>
+          <label>Photos<input name="photos" type="file" accept="image/*" multiple /></label>
+          <label>Describe each photo, one per line<textarea name="alt" rows="3"></textarea></label>
+          <button type="submit">Publish</button>
+        </form>
+
+        <form id="project" data-panel="project" hidden>
+          <label>Title<input name="title" required maxlength="80" /></label>
+          <label>One-sentence summary<input name="summary" required maxlength="220" /></label>
+          <div class="cols">
+            <label>Status<input name="status" required placeholder="What works today, and what's next" /></label>
+            <label>When<input name="year" required placeholder="January 2027 to present" /></label>
+            <label>Team<input name="team" /></label>
+            <label>Repository link<input name="link" type="url" /></label>
+          </div>
+          <label>Cover photo<input name="cover" type="file" accept="image/*" /></label>
+          <label>Describe the photo<input name="coverAlt" /></label>
+          <label>Write-up<textarea name="body" rows="14" required></textarea></label>
+          <fieldset>
+            <legend>What to say about it on each role page. Leave one empty to use the summary.</legend>
+            <label>Robotics<input name="robotics" /></label>
+            <label>Electrical<input name="electrical" /></label>
+            <label>Embedded<input name="embedded" /></label>
+            <label>Software<input name="software" /></label>
+          </fieldset>
+          <button type="submit">Publish</button>
+        </form>
+
+        <form id="edit" data-panel="edit" hidden>
+          <label>Entry<select id="edit-pick"></select></label>
+          <label>Title<input name="title" required /></label>
+          <div class="only-project">
+            <label>Summary<input name="summary" /></label>
+            <label>Status<input name="status" /></label>
+            <label>When<input name="year" /></label>
+          </div>
+          <label>Text<textarea name="body" rows="18"></textarea></label>
+          <label class="check"><input name="draft" type="checkbox" />Hide from the site</label>
+          <button type="submit">Save</button>
+        </form>
+      </div>
+    </main>
+    <script>
+      import '../scripts/admin/main.js';
+    </script>
+    <style>
+      .desk { max-width: 800px; margin: 0 auto; padding: 24px 20px 80px; }
+      .bar a { display: inline-flex; min-height: 44px; align-items: center; }
+      h1 { font-size: 34px; }
+      #message { min-height: 1.6em; margin: 12px 0; }
+      #message.bad { color: #b3121d; }
+      form { display: grid; gap: 20px; }
+      form[hidden], [hidden] { display: none; }
+      label { display: grid; gap: 6px; font-weight: 560; }
+      input, select, textarea { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid #8a9099; border-radius: 4px; background: #fff; font-weight: 400; }
+      textarea { resize: vertical; line-height: 1.5; }
+      .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
+      .only-project { display: grid; gap: 20px; }
+      fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 14px; }
+      legend { margin-bottom: 14px; }
+      .check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+      .check input { width: 20px; min-height: 20px; }
+      form > button { justify-self: start; min-height: 46px; padding: 0 22px; border: 0; border-radius: 4px; background: var(--ink); color: #fff; cursor: pointer; }
+      form > button:disabled { opacity: 0.5; }
+      .tabs { margin: 8px 0 28px; }
+    </style>
+  </body>
+</html>

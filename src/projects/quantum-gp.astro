@@ -1,0 +1,18 @@
+---
+import Cover from '../components/Cover.astro';
+import Part from '../components/Part.astro';
+const { p, s } = Astro.props;
+const open = s();
+const fair = s('Keeping it fair');
+---
+<Cover p={p} scene="gp" layout="under">
+  <div class="controls">
+    <div class="modes"><button type="button" data-c="clear">Start again</button></div>
+    <p class="soft small">Click or tap the chart to add a point. This one uses a classical kernel, solved in your browser.</p>
+  </div>
+</Cover>
+
+<section class="wrap sect g">
+  <div class="c7"><Part s={open} big /></div>
+  <div class="c4 f9 low"><Part s={fair} /></div>
+</section>

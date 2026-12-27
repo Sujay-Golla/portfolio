@@ -1,0 +1,64 @@
+---
+import Page from '../layouts/Page.astro';
+import { site, url } from '../lib.js';
+---
+<Page title="Resume" description="Sujay Golla's resume: robotics, circuit design, embedded systems and machine learning." active="Resume">
+  <article class="wrap cv">
+    <header>
+      <h1>Sujay Golla</h1>
+      <p><a href={`mailto:${site.email}`}>{site.email}</a> · <a href={site.linkedin}>linkedin.com/in/sujay-golla</a> · <a href={site.github}>github.com/Sujay-Golla</a></p>
+      <p class="noprint"><button type="button" id="print">Print or save as PDF</button></p>
+    </header>
+
+    <section><h2>Education</h2>
+      <div class="job"><h3>University of Toronto</h3><p>Expected April 2029</p></div>
+      <p>BASc in Engineering Science, cGPA 3.8/4.0. Digital and Computer Systems, Algorithms and Data Structures, Differential Equations, Linear Algebra, Waves and Modern Physics.</p>
+    </section>
+
+    <section><h2>Robotics and hardware</h2>
+      <div class="job"><h3><a href={url('/projects/dum-e/')}>DUM-E 3D printer arm</a></h3><p>July 2025 to present</p></div>
+      <ul><li>Built a five-axis robot arm for 3D printing and changed Marlin to read G-code motion as joint angles, calibrated to our own mechanical design.</li><li>Demonstrated sub-centimetre endpoint positioning live at Open Sauce 2026 in San Francisco.</li></ul>
+      <div class="job"><h3><a href={url('/projects/koganeee/')}>Koganeee drone and flight controller</a></h3><p>June 2026 to present</p></div>
+      <ul><li>Designed a four-layer STM32F722 and ESP32-S3 flight controller with 4S LiPo power distribution and ESC interfaces.</li><li>Tested radio control and motors, and mapped a room from 15 fps video with YOLOv8 tracking and floor homography.</li></ul>
+      <div class="job"><h3><a href={url('/projects/maglev/')}>2D MagLev tiles, IEEE UofT</a></h3><p>October 2026 to present</p></div>
+      <ul><li>Lead a team building modular tiles that levitate and move a magnet mover, from coil design to power and signal distribution.</li><li>Built the simulator of coil forces and closed-loop current control. It reproduces the levitated mass and coil losses of Jansen et al. (2008) within a few percent.</li></ul>
+      <div class="job"><h3><a href={url('/projects/ar-debugger/')}>AR Debugger</a></h3><p>Hack the North 2026</p></div>
+      <ul><li>Won Warp: Best Developer Tool, first of 47. Telemetry from several Wi-Fi devices goes through an MQTT broker and our Arduino library to live AR plots, logs and camera streams at 5 Hz.</li></ul>
+    </section>
+
+    <section><h2>Research</h2>
+      <div class="job"><h3>Research team lead, UTMIST</h3><p>September 2026 to present</p></div>
+      <ul><li>Lead a team of eight benchmarking uncertainty in quantum-kernel Gaussian processes against classical kernels, scored on calibration and Bayesian-optimization regret.</li></ul>
+      <div class="job"><h3>Undergraduate research assistant, Nanobiophotonics Lab, Prof. Kai Huang</h3><p>May to August 2026</p></div>
+      <ul><li>Synthesized core-shell Nd³⁺-doped nanoparticles to study how size affects upconverted superfluorescence, and presented the results at UnERD 2026.</li></ul>
+      <div class="job"><h3>Machine learning developer, RBC Borealis Let's Solve It</h3><p>March to May 2026</p></div>
+      <ul><li>Tuned XGBoost and random forest classifiers for North Atlantic right whale habitat in the Gulf of St. Lawrence, reaching 0.906 ROC-AUC at 80% recall or better.</li></ul>
+    </section>
+
+    <section><h2>Publications</h2>
+      <ul><li>V. Gheorghe*, S. Golla* et al., "Mechanoluminescent Nanomaterials for Biomedical Applications," Cambridge Materials: Health, 2026. *Co-first authors.</li><li>S. Golla (co-author), "Single-board NV vector magnetometry," SPIE Photonics West, 2027. Accepted.</li></ul>
+    </section>
+
+    <section><h2>Skills</h2>
+      <p>Embedded and hardware: ARM Cortex-M, ESP32, Marlin, SPI, MQTT, KiCad, Altium, Ansys HFSS, SolidWorks, Onshape</p>
+      <p>Machine learning and vision: PyTorch, scikit-learn, XGBoost, Gaussian processes, Bayesian optimization, OpenCV, YOLOv8</p>
+      <p>Languages and data: Python, C/C++, SystemVerilog, MATLAB, TypeScript, NumPy, SciPy, pandas, Git, Linux, LaTeX</p>
+    </section>
+  </article>
+  <script>document.getElementById('print')?.addEventListener('click', () => window.print());</script>
+  <style>
+    .cv { max-width: calc(860px + 2 * var(--gutter)); padding-top: 28px; }
+    .cv header > * + * { margin-top: 12px; }
+    .cv section { margin-top: 40px; }
+    .cv h2 { font-size: 24px; margin-bottom: 14px; }
+    .cv h3 { font-size: 18px; }
+    .cv ul { padding-left: 1.2em; margin-top: 4px; }
+    .cv section p + p { margin-top: 6px; }
+    .job { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 24px; }
+    ul + .job { margin-top: 18px; }
+    .job p { margin: 0 !important; color: var(--soft); }
+    button { min-height: 44px; padding: 0 16px; border: 1px solid var(--ink); border-radius: 4px; background: none; cursor: pointer; }
+    button:hover { background: var(--ink); color: #fff; }
+    @media print { .cv { padding: 0; } .cv h1 { font-size: 20pt; } .cv h2 { font-size: 13pt; margin-bottom: 4pt; } .cv h3 { font-size: 11pt; } .cv section { margin-top: 9pt; } ul + .job { margin-top: 5pt; } .cv a { text-decoration: none; } }
+  </style>
+</Page>

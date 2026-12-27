@@ -1,0 +1,60 @@
+---
+import Cover from '../components/Cover.astro';
+import Scene from '../components/Scene.astro';
+import Part from '../components/Part.astro';
+const { p, s } = Astro.props;
+const open = s();
+const device = s('On the device');
+const head = s('In the headset');
+const paras = device.html.split(/(?<=<\/p>)\s*/);
+const fields = [['X', 4], ['Y', 4], ['Speed', 4], ['CRC', 2]];
+---
+<Cover p={p} scene="bench"><p class="soft small">A model of the idea, with made-up readings on the panels.</p></Cover>
+
+<section class="wrap sect g">
+  <div class="c7"><Part s={open} big /></div>
+  <div class="c4 f8 low"><Part s={head} /></div>
+</section>
+
+<section class="full packet" data-scene-root>
+  <div class="wrap g">
+    <div class="wave"><Scene id="ardb" /></div>
+    <div class="bytes" role="img" aria-label="The fourteen bytes of one packet">
+      {fields.map(([name, n], f) => (
+        <div class:list={['field', name === 'CRC' && 'crc']} style={`flex:${n}`}>
+          <div class="cells">{Array.from({ length: n }, () => <code data-c="cell">00</code>)}</div>
+          <p><strong>{name}</strong>{f < 3 ? <span data-c="value">0</span> : <span>high byte first</span>}</p>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>
+
+<section class="wrap sect g">
+  <div class="c5"><Part s={{ ...device, html: paras.join('') }} /></div>
+  <pre class="c7 code">{`void setup() {
+  `}<i>// a topic is a name and a type</i>{`
+  imuTopic = ardb.addTopic("a/demo/i",
+      `}<b>ARDBVisualType::Imu6I16T32</b>{`, "Demo IMU", 16);
+  temperatureTopic = ardb.addTopic("a/demo/t",
+      `}<b>ARDBVisualType::ScalarF32</b>{`, "Demo temperature", 4);
+  logTopic = ardb.addTopic("a/demo/l",
+      `}<b>ARDBVisualType::Log</b>{`, "Demo log");
+  ardb.begin();
+}
+
+void loop() {
+  ardb.update();  `}<i>// never waits for a connection</i>{`
+}`}</pre>
+</section>
+
+<style>
+  .wave { height: clamp(320px, 30vw, 440px); }
+  .wave :global(.scene) { height: 100%; }
+  .bytes { display: flex; gap: clamp(6px, 1vw, 14px); }
+  .cells { display: flex; gap: 2px; }
+  .cells code { flex: 1; background: #ece8df; color: #14161a; text-align: center; padding-block: clamp(12px, 1.8vw, 26px); font-size: clamp(14px, 1.7vw, 25px); }
+  .crc code { background: #ff8a55; }
+  .field p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; margin-top: 8px; font-size: 16px; }
+  @media (max-width: 700px) { .bytes { display: grid; grid-template-columns: 1fr 1fr; } }
+</style>

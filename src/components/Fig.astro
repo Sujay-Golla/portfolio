@@ -1,0 +1,4 @@
+---
+const { html, class: c } = Astro.props;
+---
+{html && <Fragment set:html={html.replace('<figure>', `<figure class="shot ${c ?? ''}">`)} />}

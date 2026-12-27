@@ -1,0 +1,30 @@
+---
+import Scene from './Scene.astro';
+import { url } from '../lib.js';
+const { p, view = 'cover', scene = p.data.scene, tall = false, layout = 'over' } = Astro.props;
+const d = p.data;
+const n = d.title.length;
+const size = n <= 8 ? 'xl' : n <= 15 ? 'l' : 'm';
+// layout: 'over' puts the model in front of the title, 'under' below it, 'side' to its right.
+---
+<section class:list={['cover', 'on-dark', tall && 'tall', layout, !scene && 'media']} style={`--band:${d.band}`} data-scene-root data-scroll-open={tall ? '' : undefined}>
+  <div class="cover-in">
+    <h1 class:list={['wrap', size]}>{d.title.split(' ').map((w, i) => <Fragment>{i > 0 && ' '}{w.includes('-') ? <span class="nb">{w}</span> : w}</Fragment>)}</h1>
+    {scene ? <Scene id={scene} view={view} /> : <slot name="media" />}
+    <div class="wrap cover-foot">
+      <div class="cover-text">
+        <p class="lead">{d.summary}</p>
+        <p class="soft">{d.status}</p>
+      </div>
+      <div class="cover-ui"><slot /></div>
+    </div>
+  </div>
+</section>
+<section class="wrap">
+  <dl class="spec">
+    <div><dt>When</dt><dd>{d.year}</dd></div>
+    {d.team && <div><dt>With</dt><dd>{d.team}</dd></div>}
+    {d.facts.map((f) => <div><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
+    {d.links.length > 0 && <div><dt>Links</dt>{d.links.map((l) => <dd><a href={url(l.url)}>{l.label}</a></dd>)}</div>}
+  </dl>
+</section>

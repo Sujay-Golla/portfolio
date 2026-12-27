@@ -1,0 +1,32 @@
+---
+const { id } = Astro.props;
+const modes = {
+  dume: [['follow', 'Follow the cursor'], ['print', 'Preview a print']],
+  clock: [['time', 'Time'], ['wave', 'Wave'], ['sound', 'Sound']],
+};
+const joints = [['Base', -140, 140], ['Shoulder', -30, 85], ['Elbow', -35, 95], ['Wrist roll', -170, 170], ['Wrist pitch', -85, 85]];
+const slider = { koganeee: ['open', 'Take apart'], clock: ['open', 'Take apart'], fc: ['split', 'Separate layers'], maglev: ['scrub', 'Route'] }[id];
+---
+<div class="controls">
+  {modes[id] && (
+    <div class="modes">{modes[id].map(([v, l]) => <button type="button" data-c="mode" value={v} aria-pressed="false">{l}</button>)}</div>
+  )}
+  {id === 'boxing' && <div class="modes">{['jab', 'cross', 'hook', 'guard'].map((m) => <button type="button" data-c="move" value={m}>{m[0].toUpperCase() + m.slice(1)}</button>)}</div>}
+  {slider && <label class="slide"><span>{slider[1]}</span><input type="range" min="0" max="1" step="0.001" value="0" data-c={slider[0]} /></label>}
+  {id === 'dume' && (
+    <Fragment>
+      <div class="joints">{joints.map(([l, a, b]) => <label class="slide"><span>{l}</span><input type="range" min={a} max={b} step="0.5" value="0" data-c="joint" /><output>0°</output></label>)}</div>
+      <p>The same pose as a DUM-E command: <code data-c="gcode">G1</code><br /><span class="soft">The print preview is a simulation. The elbow has no axis in the firmware yet, so it has no letter.</span></p>
+    </Fragment>
+  )}
+  {id === 'maglev' && (
+    <dl class="read">
+      <div><dt>Coil power</dt><dd data-c="power">0 W</dd></div>
+      <div><dt>Air gap</dt><dd data-c="gap">2.50 mm</dd></div>
+      <div><dt>Tile in control</dt><dd data-c="tile">1</dd></div>
+    </dl>
+  )}
+  {id === 'fc' && <p data-c="note" data-default="Pick a dot to see what the part does.">Pick a dot to see what the part does.</p>}
+  {id === 'ardb' && <p>One <code>Vector3F32</code> packet: <code data-c="bytes"></code></p>}
+  {id === 'fluid' && <p class="soft">Water in the grid: <span data-c="total">32768</span> units, the same on every step.</p>}
+</div>

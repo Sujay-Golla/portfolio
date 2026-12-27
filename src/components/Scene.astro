@@ -1,0 +1,41 @@
+---
+import { url } from '../lib.js';
+const { id, view = 'page', label, name = id } = Astro.props;
+const names = {
+  dume: 'DUM-E robot arm, 3D model from the CAD assembly', koganeee: 'Koganeee flying assistant, 3D model from the CAD files', fc: 'Koganeee flight controller board, 3D model from KiCad',
+  clock: 'Wall of 24 small clocks whose hands form the current time', maglev: 'Magnet mover gliding over a grid of 144 coils', boxing: 'Pair of three-joint boxing robot arms', sumo: 'Sumo robot turning on its ring, 3D model from the CAD file', ball: 'Clear ball rover rolling round a box of sand and leaving tracks',
+  digits: 'The ten digits, each drawn by the hands of six small clocks', room: 'Plan of a room where two cameras and a radar follow a moving person', airflow: 'Side view of the drone inside its shell with arrows for the air it pushes down',
+  flows: 'Grid of 64 cells with the water moving across the 112 edges between them', heat: 'Chart of 96 tile designs by lift margin and coil temperature, with one design meeting every requirement',
+  tile: 'Section through the magnets, the air gap and two coils, drawn to scale', matrix: 'An FPGA board with an 8 by 8 grid of red LEDs showing water that runs toward the tilt', bench: 'A sensor on a breadboard with live panels floating above it, and an AR headset beside it',
+  bawlie: 'Cutaway of the ball showing the hanging motor, the drive arms and the steering weight', ring: 'Sumo ring seen from above with the robot searching and charging', course: 'Map of the obstacle course with a robot following the line',
+  whale: 'Map of the Gulf of St. Lawrence coloured by predicted right whale habitat for each month', threshold: 'Curve of whales found against false alarms', organs: 'Figure of a body made of the 39 targets the app can show',
+  gp: 'A Gaussian process fitted to points, with a band showing its uncertainty', antenna: 'Drawing of a ring antenna around a diamond', voxcam: 'A shell scanned from a ring of camera positions, turning from points into a closed surface',
+  leak: 'Two outlines being filled with water. The one with gaps leaks and never fills, the closed one fills to the top', odmr: 'Curve of the light from the diamond against microwave frequency, with two dips that move apart as the magnetic field grows', arm: 'Two-link arm that follows the cursor, with the angle of each link',
+  cores: 'Timeline of the two processor cores over 200 milliseconds',
+  fluid: '8 by 8 grid of red LEDs showing water that runs toward the tilt', ardb: 'Live plot of three telemetry channels',
+};
+const solid = ['dume', 'koganeee', 'fc', 'clock', 'maglev', 'boxing', 'sumo', 'ball', 'bench', 'matrix', 'voxcam'].includes(id);
+const flat = !solid;
+const posters = ['voxcam', 'dume', 'koganeee', 'fc', 'clock', 'maglev', 'boxing', 'sumo', 'ball', 'bench', 'matrix'];
+const pins = [
+  ['mcu', 'STM32F722: runs iNAV, reads the IMU over SPI and drives the four motors with DShot300.'],
+  ['esp', 'ESP32-S3: Wi-Fi link to the laptop, screen, microphone and camera. It passes commands to the STM32 as MAVLink over UART.'],
+  ['imu', 'ICM-45686 gyro and accelerometer, on its own SPI bus.'],
+  ['tof', 'VL53L1X time-of-flight sensor for height above the floor.'],
+  ['esc', 'ESC connector: 4S battery voltage in, four motor signals out.'],
+  ['screen', 'Connector for the 2.8 inch SPI touch display.'],
+  ['buck', 'LMR51430 buck converter, one of two that step the 4S pack down.'],
+];
+const layers = ['Top: parts and signals', 'Inner 1: ground', 'Inner 2: power', 'Bottom: signals'];
+---
+<div class:list={['scene', !flat && 'drag']} data-scene={id} data-key={name} data-view={view} role="img" aria-label={label ?? names[id]}>
+  {posters.includes(id) && <img class="poster" src={url(`/posters/${id}.webp`)} alt="" loading={['hero', 'cover'].includes(view) ? 'eager' : 'lazy'} />}
+</div>
+{id === 'fc' && view !== 'plain' && (
+  <Fragment>
+    <template data-overlay="fc">
+      {pins.map(([v, note]) => <button class="pin" type="button" data-c="part" value={v} data-note={note} aria-label={note.split(/[:,]/)[0]} aria-pressed="false" />)}
+      {layers.map((l) => <span class="layer" data-c="layer">{l}</span>)}
+    </template>
+  </Fragment>
+)}

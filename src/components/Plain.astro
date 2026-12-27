@@ -1,0 +1,22 @@
+---
+// The layout for projects without their own file: cover, facts, opening text beside its first picture.
+import Cover from './Cover.astro';
+import Controls from './Controls.astro';
+import Part from './Part.astro';
+import Fig from './Fig.astro';
+import { url } from '../lib.js';
+const { p, s } = Astro.props;
+const d = p.data;
+const open = s();
+---
+<Cover p={p}>
+  <Fragment slot="media">
+    {d.video ? <video class="cover-photo" src={url(d.video)} poster={url(d.video.replace('.mp4', '-poster.webp'))} aria-label={d.videoAlt} data-loop muted loop playsinline preload="metadata" />
+      : d.cover && <img class="cover-photo" src={url(d.cover)} alt={d.coverAlt} />}
+  </Fragment>
+  {d.scene && <Controls id={d.scene} />}
+</Cover>
+<section class="wrap sect g">
+  <div class:list={[open.figs.length ? 'c5' : 'c8']}><Part s={open} big /></div>
+  {open.figs.length > 0 && <div class="c7 stack">{open.figs.map((f) => <Fig html={f} />)}</div>}
+</section>

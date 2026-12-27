@@ -1,0 +1,33 @@
+---
+import Cover from '../components/Cover.astro';
+import Scene from '../components/Scene.astro';
+import Part from '../components/Part.astro';
+const { p, s } = Astro.props;
+const open = s();
+const cut = s('Choosing what to miss');
+---
+<Cover p={p} scene="whale" layout="under">
+  <div class="controls">
+    <label class="slide"><span data-c="monthname" class="month">July 2024</span><input type="range" min="0" max="11" step="1" value="6" data-c="month" aria-label="Month" /></label>
+    <p class="soft small">Habitat our XGBoost model predicts. Larger, warmer dots are more likely.</p>
+  </div>
+</Cover>
+
+<section class="wrap sect g"><div class="c8"><Part s={open} big /></div></section>
+
+<section class="full">
+  <div class="wrap g">
+    <div class="c4 mid"><Part s={cut} /></div>
+    <div class="c7 f6" data-scene-root>
+      <div class="cutplot"><Scene id="threshold" /></div>
+      <label class="slide"><span>Alarm above <strong data-c="cutval">0.30</strong></span><input type="range" min="0" max="10" step="1" value="5" data-c="cut" /></label>
+    </div>
+  </div>
+</section>
+
+<style>
+  .cutplot { height: clamp(330px, 34vw, 440px); margin-bottom: 20px; }
+  .cutplot :global(.scene) { height: 100%; }
+  .month { min-width: 9.5em; }
+  @media (max-width: 480px) { .cutplot { height: 720px; } }
+</style>

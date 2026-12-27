@@ -1,0 +1,118 @@
+# Portfolio
+
+Sujay Golla's site. Built with Astro and three.js. The animations are written by hand in `src/scripts`.
+
+```
+npm install
+npm run dev       # http://localhost:4321
+npm test
+npm run build     # writes dist/
+```
+
+## The workbench on the home page
+
+`src/scripts/room` holds the 3D room. All sizes are in millimetres, with zero on the table top.
+
+- `index.js` sets up the room, the lights and the camera. `VIEWS` says where the camera stands for each project, and `TINT` picks the color of the strip lights there.
+- `machines.js` has everything that moves on the bench: the arm and its Benchy, Koganeee, the clock, the boards, the badges and Snake. `floor.js` has the sumo ring and Bawlie's sand pit, and `parts.js` the small electronic parts that they share. The maglev tile is in `src/scripts/rigs/maglev.js`, because its project page uses it too. The pages for the sumo robot, Bawlie and AR Debugger also borrow their models from here.
+- `layout.js` says where the furniture stands, and `set.js` builds everything that never moves from the pieces in `props.js` and `clutter.js`.
+- `light.js` puts the precomputed light on the room, `shade.js` and `finish.js` add contact shadows, focus and color grading, and `touch.js` adds print lines.
+- `public/room` holds the tools and badges, cut out of photos of the real pegboard. `opensauce-back.webp` and `mini-back.webp` are the signed side of the Open Sauce badge, stored mirrored so they line up with the front. Outlines and holes are in `src/scripts/room/cutouts.json`. `public/room/hero.webp` is a picture of the whole bench. It is on the page at once, and stays until the room is ready to move.
+
+The light on the walls and furniture is worked out ahead of time by Blender's path tracer, so moving furniture means running it again (about 25 minutes on four cores):
+
+```
+pip install bpy oidn tbb numpy pillow
+npm run build && npx astro preview --port 4700 &
+node tools/room/export.mjs            # writes the room to /tmp/room
+node tools/room/slim.mjs /tmp/room/room.glb 0.12   # leaves out triangles nobody can see, before the light is laid on them
+node tools/room/slim.mjs /tmp/room/occ.glb 0.4
+python3 tools/room/bake.py 3072 24    # light on every surface
+python3 tools/room/probe.py           # reflections
+python3 tools/room/encode.py          # saves both to public/room/light
+node tools/room/pack.mjs /tmp/room/baked.glb public/models/room.glb
+```
+
+The keyboard, book spines, screens and other printed faces come from `node tools/room/clutter.mjs`, which draws `public/room/clutter.webp`. Run it before the export if you change them.
+
+`tools/room/preview.py` renders one still picture for a quick look. Moving projects don't need any of this: `index.js` lights them live.
+
+The wood, plaster and carpet pictures come from Poly Haven (CC0): oak_wood_planks, walnut_veneer, white_plaster_02 and poly_wool_herringbone. `tools/room/grain.py` sharpens them.
+
+A new project appears in the list under the bench straight away. To put it on the bench, add it to `machines.js` and `VIEWS`, and to `bench` in `src/lib.js`.
+
+### How it loads
+
+1. `boot.js` starts the downloads listed in `first.js` before the 3D code has arrived. `files.js` hands them over when they are asked for.
+2. `index.js` draws the room with small light maps, then `bring`s in the projects one at a time. `fuse.js` joins their small still parts into a few big ones, which cuts the number of drawing orders per frame to about a third. A part that moves by itself needs `userData.live = true`, or it will be joined to its neighbors and stop moving.
+3. Everything is compiled in the background for the picture it will be drawn into, and every light and texture slot exists from the start. Adding a light or a texture slot later makes the graphics card recompile every material, which is a visible stall.
+4. When the bench is running, `light.js` swaps in the sharp light maps and surface detail.
+
+The room measures its own frame rate. It starts one step below the best quality, moves up when there is time to spare, and gives up effects when there isn't. The result is remembered in the browser.
+
+### High and low graphics
+
+The switch under the bench, and at the foot of every page, saves the choice in the browser and reloads the page.
+
+- High is the 3D room, and the 3D models on the project pages.
+- Low is a plain page: a picture of the bench, then every project on its own piece of pegboard. It has no 3D and nothing moves by itself. The cut-out pictures are in `public/posters/cut`.
+
+Low is also what visitors get when their machine has no graphics card to draw with, or when their browser is set to save data. The script at the top of `src/layouts/Page.astro` decides, before anything is drawn. In the styles, `.simple` on the page means Low, and `.in-3d` and `.in-simple` mark what belongs to only one of the two.
+
+### Models from CAD
+
+`tools/cad` turns the STEP files from the project repositories into the models on the site. Each `.json` there lists the files, relative to the folder that you run it from, and which part belongs to which group.
+
+```
+pip install cadquery-ocp trimesh fast-simplification
+npm install --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer
+python3 tools/cad/step2glb.py tools/cad/fc.json
+node tools/cad/pack.mjs fc.glb public/models/fc.glb 0.06   # allowed error in mm
+node tools/cad/pack.mjs clock.glb public/models/hands.glb 0.05 'hand$'   # only these parts; the room needs just the hands
+```
+
+`public/models/clock.glb` is the whole clock, for its project page. On the home page its case is part of `room.glb`.
+
+`tools/cad/board.py` draws the flight controller's face from its Gerbers. Its lights sit where D3 and D5 are on the board.
+
+## Put it online
+
+1. Create a GitHub repository and push this folder to `main`. Naming it `sujay-golla.github.io` gives the shortest address, `https://sujay-golla.github.io`.
+2. Set the repository's owner and name in `src/site.json`. The admin page saves to the repository named there.
+3. In the repository, open Settings, Pages, and set Source to GitHub Actions. Each push to `main` now deploys the site.
+
+GitHub Pages needs a public repository unless you have a paid plan. Vercel, Netlify and Cloudflare Pages also work and can deploy a private one: import the repository, build with `npm run build`, publish `dist`, and set `SITE_URL` to your address.
+
+## How a project page is laid out
+
+The words live in `src/content/projects/<id>.md`. Each `## Heading` there is one part of the page. `src/projects/<id>.astro` places those parts, and the drawings and models around them. If you edit the words, the layout stays. If you add a heading the layout doesn't know, it appears at the end of the page. A project with no file in `src/projects` gets the plain layout, so a new project needs only its Markdown.
+
+Some layouts look for a heading by name, such as `s('Staying upright')`. If you rename one, rename it in the layout too, or its text moves to the end.
+
+`band` is the color of the light on the page, and `still` is the picture used in the link from the previous project.
+
+## Post a devlog, ship or project
+
+Open `/admin/` on the site and sign in with a GitHub token. Make a [fine-grained token](https://github.com/settings/personal-access-tokens/new) limited to this repository, with Contents set to Read and write. The page is public, but only a token with write access can save anything, because GitHub checks every change. The token stays in the browser tab until you close it or sign out.
+
+Photos are resized in the browser, which also removes their location data. A save is one commit, and the site rebuilds after it.
+
+You can also write files by hand:
+
+```
+npm run new devlog "Title"
+npm run new ship "Title"
+npm run new project "Title"
+```
+
+New files start with `draft: true`. Remove that line to publish.
+
+## Update a project's progress
+
+Each project is one file in `src/content/projects`. Change its `status:` line, or use Edit in `/admin/`, and every page that mentions the project follows.
+
+`angles` holds the line shown on each role page. `scene` picks an interactive model from `src/scripts/scenes`. Projects without a scene show `video` or `cover`.
+
+## Pages for different roles
+
+`/robotics/`, `/electrical/`, `/embedded/` and `/software/` show the same work with a different headline, order and emphasis. Send whichever fits the job. Their settings are in `src/lib.js`.

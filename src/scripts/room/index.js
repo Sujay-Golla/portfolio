@@ -1,0 +1,566 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { callouts, clamp, damp, lerp, reduced, smooth } from '../stage.js';
+import { bins, monitorScreen, printer } from './props.js';
+import { bakedRoom } from './light.js';
+import { fuse } from './fuse.js';
+import { touch } from './touch.js';
+import { blank, picture } from '../pictures.js';
+import { FocusPass, GradePass } from './finish.js';
+import { ARENA, BADGES, BINS, BOARD, CLOCK, CORNER, FLOOR, LAMP, LAMP_HEAD, LEFT, MONITOR, PRINTER, SAND, SHELF, TOOLS, WALL } from './layout.js';
+import { ShadedPass } from './shade.js';
+import * as make from './machines.js';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+// Strip light colours. The lamp stays warm.
+const ON_FLOOR = ['sumobot', 'bawlie'];
+const PRINTED = ['dum-e', 'koganeee', 'gift-of-time', 'boxing-sim', 'sumobot'];
+const OVER = 5.2e6; // candela, matched to the baked light on the table top
+const LAMPLIGHT = 6.5e5;
+const MOODS = { blue: 0x2f7dff, amber: 0xff8a2b, red: 0xff2a3c, green: 0x28d17c, white: 0xcfdcff };
+
+/** Where the camera stands for each stop: what it looks at, how much must fit (mm), and from which side. */
+const VIEWS = {
+  hero: { at: V(-20, 410, -60), r: 1070, wide: 1700, yaw: 0.26, pitch: 0.08 },
+  'dum-e': { at: V(-640, 300, 60), r: 450, yaw: 0.5, pitch: 0.2 },
+  koganeee: { at: V(-150, 590, 150), r: 345, wide: 400, yaw: -0.2, pitch: 0.05 },
+  'flight-controller': { at: V(-240, 72, 300), r: 72, yaw: 0.2, pitch: 0.36 },
+  'gift-of-time': { at: V(LEFT + 120, CLOCK.y, CLOCK.z), r: 340, wide: 590, yaw: 1.2, pitch: 0.05, tall: [0.9, 0.04], slim: 430 },
+  maglev: { at: V(40, 14, 190), r: 170, wide: 235, yaw: 0.42, pitch: 0.62 },
+  'ar-debugger': { at: V(505, 78, 328), r: 122, yaw: -0.16, pitch: 0.2 },
+  'fpga-fluid': { at: V(312, 48, 295), r: 112, yaw: 0.3, pitch: 0.4 },
+  'boxing-sim': { at: V(830, 92, 250), r: 195, wide: 275, yaw: 0.3, pitch: 0.5 },
+  sumobot: { at: V(ARENA.x, FLOOR + 20, ARENA.z), r: 260, wide: 425, yaw: 0.5, pitch: 0.42 },
+  bawlie: { at: V(SAND.x, FLOOR + 90, SAND.z), r: 300, wide: 600, yaw: -0.36, pitch: 0.48 },
+  screen: { at: V(MONITOR.x, 252, MONITOR.z), r: 215, wide: 330, yaw: -0.14, pitch: 0.04 },
+  badges: { at: V(BADGES[0] - 60, BADGES[1] - 10, BOARD), r: 262, yaw: 0.1, pitch: 0.02 },
+};
+/** How much the lens opens at each stop, as an eye would adjust. */
+const OPEN = { hero: 1.65, 'dum-e': 1.6, koganeee: 1.6, 'flight-controller': 1.5, 'gift-of-time': 1.9, maglev: 1.8, 'ar-debugger': 1.7, 'fpga-fluid': 1.6, 'boxing-sim': 1.7, sumobot: 2, bawlie: 1.9, screen: 1.5, badges: 1.9 };
+/** Strip colour while the camera is at a stop. */
+const TINT = { 'dum-e': 'blue', koganeee: 'blue', 'flight-controller': 'green', 'gift-of-time': 'amber', maglev: 'blue', 'ar-debugger': 'amber', 'fpga-fluid': 'red', 'boxing-sim': 'red', sumobot: 'white', bawlie: 'amber', screen: 'blue', badges: 'blue' };
+
+// Boxes for picking things with the pointer: centre and size.
+const HIT = {
+  'dum-e': [[-660, 330, 60], [330, 680, 640]],
+  'flight-controller': [[-240, 60, 300], [110, 120, 100]],
+  'gift-of-time': [[LEFT + 100, CLOCK.y, CLOCK.z], [150, 425, 980]],
+  maglev: [[40, 18, 190], [354, 40, 354]],
+  'ar-debugger': [[470, 70, 320], [260, 150, 160]],
+  'fpga-fluid': [[312, 58, 300], [150, 120, 200]],
+  'boxing-sim': [[830, 90, 250], [500, 180, 150]],
+  sumobot: [[ARENA.x, FLOOR + 40, ARENA.z], [ARENA.r * 2, 100, ARENA.r * 2]],
+  bawlie: [[SAND.x, FLOOR + 90, SAND.z], [SAND.w, 180, SAND.d]],
+  screen: [[MONITOR.x, 252, MONITOR.z], [600, 350, 60]],
+  lamp: [[LAMP[0] + 60, 420, LAMP[2] + 90], [230, 420, 260]],
+};
+
+// The best quality this machine has managed, kept so that the next visit starts there.
+const remembered = {
+  get() { try { const v = localStorage.getItem('room-quality'); return v === null ? null : +v; } catch { return null; } },
+  set(v) { try { localStorage.setItem('room-quality', v); } catch { /* private window */ } },
+};
+
+export default async function room(host, { stops, onPick, onHover, onInspect, onFlip, onApart, onReady }) {
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const canvas = document.createElement('canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false; // see `render`
+  renderer.localClippingEnabled = true;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x050506);
+  const camera = new THREE.PerspectiveCamera(34, 1, 40, 9000);
+  // The models are small next to the room, so they are fetched and built alongside it. The two that move most come first.
+  const nest = V(-150, 590, 150);
+  const [arm, kog] = [make.arm(V(-660, -34, -160)), make.drone(nest)];
+  for (const m of [arm, kog]) m.catch(() => {}); // reported below, when they are awaited
+  const still = await bakedRoom(renderer);
+  scene.add(still.model);
+
+  // The parts of the furniture that shine, move or are clear
+  const p2s = printer();
+  p2s.position.set(PRINTER.x, CORNER.y, PRINTER.z);
+  p2s.rotation.y = PRINTER.turn;
+  const screen = monitorScreen();
+  screen.position.set(MONITOR.x, 0, MONITOR.z);
+  screen.rotation.y = MONITOR.turn;
+  const parts = bins();
+  parts.position.set(...BINS);
+  const lampAt = V(...LAMP);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(23, 24, 16), new THREE.MeshBasicMaterial());
+  bulb.position.copy(lampAt).add(V(...LAMP_HEAD)).add(V(29, -57, 18));
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(SHELF.w - 60, 4, 8), new THREE.MeshBasicMaterial());
+  bar.position.set(SHELF.x, SHELF.y - 16, WALL + 8);
+  screen.userData.screen.material.map = blank(14, 16, 20);
+  scene.add(fuse(p2s), screen, fuse(parts), bulb, bar);
+
+  // Two real lights, for what moves and its shadows. The rest of the light is in the baked room and its reflections.
+  const spot = (c, i, pos, at, angle, pen, shadow, soft) => {
+    const l = new THREE.SpotLight(c, i, 0, angle, pen, 2);
+    l.position.copy(pos);
+    l.target.position.copy(at);
+    if (shadow) { l.castShadow = true; l.shadow.mapSize.set(shadow, shadow); l.shadow.camera.near = 60; l.shadow.camera.far = 4200; l.shadow.normalBias = 1.6; l.shadow.bias = -0.0004; l.shadow.radius = soft; }
+    scene.add(l, l.target);
+    return l;
+  };
+  const over = spot(0xffe2c0, 1, V(-150, 1660, 760), V(-100, 0, -20), 0.86, 0.6, coarse ? 1024 : 2048, 16);
+  const deskLight = spot(0xffb070, 1, bulb.position.clone(), V(-860, 0, 120), 1.0, 0.7, 1024, 5);
+
+  // Every light is here from the start: adding one later would mean compiling every material again.
+  const matrixGlow = new THREE.PointLight(0xff3320, 0, 420, 2);
+  // Whatever is in your hand gets a little plain light from over your shoulder.
+  const readingLight = new THREE.DirectionalLight(0xfff4e6, 0);
+  readingLight.target = new THREE.Object3D();
+  scene.add(matrixGlow, readingLight, readingLight.target);
+
+  // What moves arrives one piece at a time: see `bring`.
+  const parked = V(160, 1230, -120);
+  const M = {};
+  const badgeBoard = new THREE.Group();
+  badgeBoard.position.set(...BADGES, BOARD);
+  let wearing = null;
+
+  // The monitor steps through the projects that live on a screen.
+  const area = host.closest('[data-room]');
+  let shots = [];
+  let pics = [];
+  let pic = 0;
+  let held = -1;
+  const listShots = () => { shots = [...area.querySelectorAll('[data-shot]')]; held = -1; };
+  listShots();
+  for (const [on, off] of [['pointerover', 'pointerout'], ['focusin', 'focusout']]) {
+    area.addEventListener(on, (e) => { held = shots.indexOf(e.target.closest?.('[data-shot]')); });
+    area.addEventListener(off, () => { held = -1; });
+  }
+  const showPic = (i) => {
+    const t = pics[i];
+    if (!t?.image?.width) return;
+    const face = screen.userData.screen;
+    face.material.map = t;
+    // Crop to the screen's shape instead of stretching.
+    const a = t.image.width / t.image.height / (580 / 330);
+    t.repeat.set(a > 1 ? 1 / a : 1, a > 1 ? 1 : a);
+    t.offset.set((1 - t.repeat.x) / 2, (1 - t.repeat.y) / 2);
+  };
+
+  // Post-processing: contact shadows, bloom on the lights, and tone mapping. Dropped on slow machines.
+  let w = 1;
+  let h = 1;
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
+  const shaded = new ShadedPass(scene, camera);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.2, 0.75, 2.4);
+  const focus = new FocusPass(shaded.color.depthTexture);
+  const grade = new GradePass();
+  composer.addPass(shaded);
+  composer.addPass(focus);
+  composer.addPass(bloom);
+  composer.addPass(grade);
+  const edges = new FXAAPass();
+  composer.addPass(edges);
+  // 3: everything, drawn larger than the screen. 2: all effects. 1: glow only. 0: for slow machines.
+  // The passes and lights only change size or are skipped, so moving between these never compiles anything.
+  const top = coarse ? 2 : 3;
+  let cap = clamp(remembered.get() ?? top, 0, top);
+  let tier = Math.min(cap, top - 1);
+  const cast = (l, s) => {
+    if (l.shadow.mapSize.x === s) return;
+    l.shadow.mapSize.set(s, s);
+    l.shadow.map?.dispose();
+    l.shadow.map = null;
+  };
+  let made = null;
+  const size = () => {
+    const d = devicePixelRatio;
+    const r = [Math.min(d, 0.8), Math.min(d, 1.25), Math.min(d, 1.5), clamp(d * 1.25, 1.5, 2)][tier];
+    if (made !== tier) {
+      made = tier;
+      bloom.enabled = tier > 0;
+      shaded.occlude = focus.enabled = edges.enabled = tier > 1;
+      cast(over, tier > 2 ? 4096 : tier && !coarse ? 2048 : 1024);
+      cast(deskLight, tier > 2 ? 2048 : 1024);
+      renderer.shadowMap.needsUpdate = true;
+      shaded.samples(tier > 2 ? 24 : 14);
+      focus.samples(tier > 2 ? 56 : 26);
+    }
+    renderer.setPixelRatio(r);
+    renderer.setSize(w, h, false);
+    composer.setPixelRatio(r);
+    composer.setSize(w, h);
+  };
+
+  // Camera: blends between two stops, plus a small lean toward the pointer.
+  const pointer = { x: 0, y: 0, inside: false };
+  const lean = { x: 0, y: 0 };
+  const look = { at: V(0, 0, 0), yaw: 0, pitch: 0, dist: 1, shift: 0, up: 0 };
+  let where = 0;
+  const pose = (id) => {
+    const v = VIEWS[id];
+    const wide = w > 900;
+    const hero = id === 'hero';
+    // The part of the screen the text leaves free, as fractions.
+    const fw = wide && !hero ? 0.62 : 1;
+    const fh = wide ? 1 : hero ? 0.62 : 0.54;
+    const tan = Math.tan((camera.fov * Math.PI) / 360);
+    const need = (!wide && v.slim) || (v.wide ?? v.r);
+    const asp = (w * fw) / (h * fh);
+    let dist = Math.max(v.r / tan / fh, need / (tan * (w / h)) / fw);
+    const at = v.at.clone();
+    if (hero) {
+      if (asp < 1.35) { at.set(-430, 540, 0); dist = Math.max(830 / tan / fh / 1.18, 620 / (tan * (w / h))); }
+    }
+    const [yaw, pitch] = (!wide && v.tall) || [v.yaw, v.pitch];
+    return { id, at, yaw, pitch, dist, shift: wide && !hero ? 0.19 : 0, up: wide ? (hero ? clamp((820 - h) / 1600, 0, 0.11) : 0) : hero ? 0.15 : 0.21 };
+  };
+  let poses = [];
+  const fit = () => {
+    const r = host.getBoundingClientRect();
+    w = Math.max(1, Math.round(r.width));
+    h = Math.max(1, Math.round(r.height));
+    camera.aspect = w / h;
+    size();
+    poses = stops.map((s) => pose(s.id));
+    if (shown && !running) render(0);
+  };
+
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const targets = Object.entries(HIT).map(([id, [c, s]]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...s)); m.position.set(...c); m.userData.id = id; m.updateMatrixWorld(); return m; });
+  let hover = null;
+  let badge = null;
+  const pick = () => {
+    ray.setFromCamera(ndc.set(pointer.x, pointer.y), camera);
+    const b = wearing && (near === 'hero' || near === 'badges') ? ray.intersectObjects(wearing.list.map((x) => x.pivot), true)[0] : null;
+    const things = ray.intersectObjects(targets, false);
+    const k = M.koganeee?.g.position ?? parked;
+    const d = ray.ray.distanceToPoint(k);
+    badge = b?.object.userData.badge ?? null;
+    if (d < 120 && (!things[0] || ray.origin?.distanceTo(k) < things[0].distance)) { hover = 'koganeee'; badge = null; } else if (badge && (!things[0] || b.distance < things[0].distance)) hover = 'badges';
+    else { hover = things[0]?.object.userData.id ?? null; badge = null; }
+  };
+
+  let lightsOn = true;
+  let mood = null; // null follows the stop, otherwise a colour the visitor picked
+  const colour = new THREE.Color(MOODS.blue);
+  const wantColour = new THREE.Color();
+  const flyTo = V(0, 0, 0);
+  const plane = new THREE.Plane(V(0, 0, 1), -170);
+  const hitAt = V(0, 0, 0);
+  let warm = 1;
+  const seen = { r: -1, g: 0, b: 0, w: 0 };
+  let time = 0;
+  let near = 'hero';
+  let shown = false;
+  let running = false;
+  let frame = 0;
+
+  // Picking a badge up off its hook.
+  let stay = 0; // seconds spent looking at Koganeee
+  let choice = null; // what the visitor asked for: apart, together, or nothing yet
+  let names = null;
+  let inHand = null;
+  const grab = { t: 0, turn: 0, flipped: false, yaw: 0, pitch: 0, from: V(0, 0, 0), quat: new THREE.Quaternion() };
+  const hold = (id) => {
+    if (inHand) letGo();
+    const b = wearing?.list.find((x) => x.id === id);
+    if (!b) return;
+    inHand = b;
+    b.held = true;
+    b.m.updateWorldMatrix(true, false);
+    b.m.getWorldPosition(grab.from);
+    b.home = { p: b.m.position.clone(), q: b.m.quaternion.clone() };
+    if (b.m.userData.hook) b.m.userData.hook.visible = false;
+    scene.attach(b.m);
+    grab.t = 0;
+    grab.yaw = 0.3;
+    grab.pitch = grab.turn = 0;
+    grab.flipped = false;
+    if (id === 'htn') wearing.play(true);
+    onInspect?.(id);
+  };
+  const flip = () => { if (inHand?.id !== 'opensauce') return; grab.flipped = !grab.flipped; grab.pitch = 0; if (reduced.matches) grab.turn = grab.flipped ? Math.PI : 0; onFlip?.(grab.flipped); };
+  const letGo = () => {
+    if (!inHand) return;
+    const b = inHand;
+    if (b.m.userData.hook) b.m.userData.hook.visible = true;
+    b.pivot.attach(b.m);
+    b.m.position.copy(b.home.p);
+    b.m.quaternion.copy(b.home.q);
+    b.m.scale.setScalar(1);
+    b.held = false;
+    b.v = 1.6;
+    b.tv = 2.4;
+    inHand = null;
+    wearing.play(false);
+    onInspect?.(null);
+  };
+
+  const tmp = V(0, 0, 0);
+  const render = (dt) => {
+    time += dt;
+    frame++;
+    const i = clamp(Math.floor(where), 0, stops.length - 2);
+    const f = clamp(where - i, 0, 1);
+    const [a, b] = [poses[i], poses[Math.min(i + 1, poses.length - 1)]];
+    near = stops[Math.round(clamp(where, 0, stops.length - 1))].id;
+    const hero = clamp(1 - where, 0, 1);
+    const travel = tmp.subVectors(b.at, a.at).length();
+    look.at.lerpVectors(a.at, b.at, f);
+    look.yaw = lerp(a.yaw, b.yaw, f);
+    look.pitch = lerp(a.pitch, b.pitch, f);
+    // Pull back on the way between two close-ups, so you see where you are going.
+    const rise = Math.max(0, travel * 0.95 - Math.max(a.dist, b.dist) * 0.35) * (4 * f * (1 - f)) ** 1.2;
+    look.dist = Math.exp(lerp(Math.log(a.dist), Math.log(b.dist), f)) + rise;
+    look.shift = lerp(a.shift, b.shift, f);
+    look.up = lerp(a.up, b.up, f);
+    lean.x = damp(lean.x, pointer.inside && !coarse && !reduced.matches ? pointer.x : 0, 3, dt || 1);
+    lean.y = damp(lean.y, pointer.inside && !coarse && !reduced.matches ? pointer.y : 0, 3, dt || 1);
+    const yaw = look.yaw + lean.x * lerp(0.11, 0.075, hero);
+    const pitch = Math.max(0.015, look.pitch - lean.y * lerp(0.07, 0.03, hero));
+    camera.position.set(look.at.x + look.dist * Math.sin(yaw) * Math.cos(pitch), look.at.y + look.dist * Math.sin(pitch), look.at.z + look.dist * Math.cos(yaw) * Math.cos(pitch));
+    camera.near = Math.max(8, look.dist * 0.06);
+    shaded.find.material.uniforms.radius.value = clamp(look.dist * 0.018, 5, 46);
+    camera.lookAt(look.at);
+    if (look.shift || look.up) camera.setViewOffset(w, h, -look.shift * w, look.up * h, w, h);
+    else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    if (coarse) { /* nothing hovers */ } else if (!pointer.inside) hover = badge = null; else if (frame % 3 === 0) pick();
+
+    // Koganeee follows the pointer across the room, but keeps clear of the arm and parks while you look at something else.
+    // It comes apart a moment after you arrive, and goes back together when you leave.
+    const kog = M.koganeee ?? { apart: false, open: 0 };
+    const there = near === 'koganeee' && M.koganeee && Math.abs(where - Math.round(where)) < 0.22;
+    stay = there ? stay + dt : 0;
+    const apart = there && (choice ?? stay > 1.4);
+    if (!there) choice = null;
+    if (apart !== kog.apart) { kog.apart = apart; onApart?.(apart); }
+    const loose = 1 - kog.open;
+    if (near === 'hero' || near === 'koganeee') {
+      flyTo.copy(nest);
+      flyTo.y += 36 * kog.open;
+      if (near === 'koganeee') flyTo.x += 0; else if (reduced.matches) flyTo.set(680, 690, 60); else if (!pointer.inside) flyTo.set(690 + 90 * Math.sin(time * 0.33), 690 + 70 * Math.sin(time * 0.51), 60);
+      if (pointer.inside) {
+        ray.setFromCamera(ndc.set(pointer.x, pointer.y), camera);
+        if (ray.ray.intersectPlane(plane, hitAt)) {
+          if (near === 'hero') {
+            flyTo.set(clamp(hitAt.x, -1150, 1300), clamp(hitAt.y, 330, 1120), 190);
+            const over2 = 1 - smooth((Math.abs(flyTo.x + 640) - 190) / 230);
+            flyTo.y = Math.max(flyTo.y, lerp(330, 960, over2));
+          } else flyTo.set(nest.x + clamp(hitAt.x - nest.x, -170, 170) * loose, nest.y + clamp(hitAt.y - nest.y, -70, 110) * loose, nest.z);
+        }
+      }
+    } else flyTo.copy(parked);
+    const ctx = { focus: false, hero: near === 'hero', pointer };
+    M.maglev?.detail(near === 'maglev'); // every turn of wire, but only from close by
+    for (const [id, m] of Object.entries(M)) {
+      if (id === 'koganeee') { m.update(dt, time, flyTo); m.g.updateMatrixWorld(); continue; }
+      ctx.focus = near === id;
+      // Skip the small things while they are out of sight.
+      if (near !== 'hero' && !ctx.focus && where % 1 === 0 && dt && !['dum-e', 'gift-of-time'].includes(id)) continue;
+      m.update(dt, time, ctx);
+    }
+    wearing?.update(dt, time, { near: near === 'badges' || !!inHand, hot: badge ?? (inHand && inHand.id) });
+    names?.(near === 'koganeee' ? smooth((kog.open - 0.72) / 0.25) : 0);
+    p2s.userData.update(reduced.matches ? 0 : time);
+    if (pics.length) showPic(held >= 0 ? held : reduced.matches ? 0 : Math.floor((pic += dt / 4.5) % pics.length));
+
+    if (inHand) {
+      grab.t = Math.min(1, grab.t + (dt || 1) / 0.55);
+      const k = smooth(grab.t);
+      const rect = inHand.id === 'htn' ? 205 : 135;
+      const tan = Math.tan((camera.fov * Math.PI) / 360);
+      // Narrow screens go by the width instead, so nothing hangs off the side.
+      const d = Math.max(rect / 2 / tan / (w > 900 ? 0.74 : 0.5), inHand.id === 'opensauce' && w < 900 ? (76 * h) / (tan * w) : 0);
+      const m = inHand.m;
+      tmp.set(0, 0, -d).applyMatrix4(camera.matrixWorld);
+      // Undo the sideways offset so the badge sits where the scene is centred.
+      const right = V(1, 0, 0).applyQuaternion(camera.quaternion);
+      m.position.lerpVectors(grab.from, tmp.addScaledVector(right, 0), k);
+      grab.turn = damp(grab.turn, grab.flipped ? Math.PI : 0, 6, dt || 1);
+      grab.quat.setFromEuler(new THREE.Euler(grab.pitch, grab.yaw + grab.turn, 0));
+      m.quaternion.slerpQuaternions(new THREE.Quaternion(), camera.quaternion.clone().multiply(grab.quat), k);
+      if (!grab.drag) { grab.yaw = damp(grab.yaw, Math.sin(time * 0.8) * 0.22, 1.5, dt || 1); grab.pitch = damp(grab.pitch, 0, 1.5, dt || 1); }
+    }
+
+    // Lighting
+    readingLight.intensity = damp(readingLight.intensity, inHand ? (w > 900 ? 0.5 : 1.8) : 0, 7, dt || 1);
+    if (inHand) { readingLight.position.copy(camera.position).add(V(-120, 260, 60)); readingLight.target.position.copy(inHand.m.position); }
+    warm = damp(warm, lightsOn ? 1 : 0, 7, dt || 1);
+    wantColour.setHex(MOODS[mood ?? TINT[near] ?? 'blue']);
+    colour.lerp(wantColour, dt ? 1 - Math.exp(-2.4 * dt) : 1);
+    still.mix.lamp.value = warm;
+    still.mix.room.value = lerp(0.62, 1, warm);
+    still.mix.strip.value.copy(colour).multiplyScalar(lerp(1.5, 1, warm));
+    over.intensity = OVER * still.mix.room.value;
+    deskLight.intensity = LAMPLIGHT * warm;
+    bulb.material.color.setRGB(9, 4.6, 1.7).multiplyScalar(0.02 + warm);
+    bar.material.color.copy(colour).multiplyScalar(9);
+    // Reflections are only redrawn when the light has changed enough to notice.
+    const change = Math.abs(colour.r - seen.r) + Math.abs(colour.g - seen.g) + Math.abs(colour.b - seen.b) + Math.abs(warm - seen.w);
+    if (change > 0.05 || (change > 0.002 && dt === 0)) { Object.assign(seen, { r: colour.r, g: colour.g, b: colour.b, w: warm }); scene.environment = still.reflect(); }
+    const open = lerp(OPEN[a.id], OPEN[b.id], f);
+    grade.quad.material.uniforms.exposure.value = open;
+    const lens = focus.quad.material.uniforms;
+    lens.near.value = camera.near;
+    lens.far.value = camera.far;
+    // Koganeee can hover anywhere in front of the wall, and a badge in the hand is far closer than its board.
+    const k = near === 'koganeee' && M.koganeee ? camera.position.distanceTo(M.koganeee.g.position) : near === 'bawlie' && M.bawlie ? lerp(look.dist, camera.position.distanceTo(tmp.copy(M.bawlie.at).add(M.bawlie.g.position)), 0.7) : look.dist;
+    lens.focus.value = inHand ? lerp(look.dist, camera.position.distanceTo(inHand.m.position), smooth(grab.t)) : k;
+    lens.lens.value = clamp(900 / lens.focus.value, 0.25, 1.7) * (inHand ? 0.7 : near === 'ar-debugger' ? 0.45 : 1);
+    // Slower machines redraw the shadows every second or third frame.
+    if (!dt || tier === 3 || frame % (tier ? 2 : 3) === 0) renderer.shadowMap.needsUpdate = true;
+    composer.render(dt);
+  };
+
+  // Input. The page still scrolls: only a held badge captures drags.
+  const track = (e) => { const r = canvas.getBoundingClientRect(); pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1; pointer.y = 1 - ((e.clientY - r.top) / r.height) * 2; };
+  let was = null;
+  area.addEventListener('pointermove', (e) => {
+    const r = canvas.getBoundingClientRect();
+    track(e);
+    pointer.inside = e.pointerType === 'mouse' && e.clientY <= r.bottom && e.clientY >= r.top;
+    if (grab.drag) { grab.yaw += (e.clientX - grab.drag.x) * 0.009; grab.pitch = clamp(grab.pitch + (e.clientY - grab.drag.y) * 0.009, -1.2, 1.2); grab.drag = { x: e.clientX, y: e.clientY, moved: grab.drag.moved + 1 }; return; }
+    if (badge && badge !== was && !inHand) wearing?.push(badge, clamp(e.movementX * 0.06, -2.2, 2.2) || 0.8);
+    was = badge;
+    const link = e.target.closest?.('a, button, .panel');
+    canvas.style.cursor = hover || inHand ? 'pointer' : '';
+    onHover?.(link || inHand ? null : hover, e.clientX - r.left, e.clientY - r.top);
+  });
+  area.addEventListener('pointerleave', () => { pointer.inside = false; hover = badge = null; onHover?.(null); });
+  canvas.addEventListener('pointerdown', (e) => { if (inHand) { grab.drag = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); } });
+  const up = () => { setTimeout(() => { grab.drag = null; }); };
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('click', (e) => {
+    track(e);
+    pick();
+    if (inHand) {
+      if (grab.drag?.moved > 3) return;
+      ray.setFromCamera(ndc, camera);
+      const hit = ray.intersectObject(inHand.m, true)[0];
+      if (!hit) { letGo(); return; }
+      if (inHand.id === 'htn') wearing.steer(wearing.pad(inHand.m.worldToLocal(hit.point.clone())));
+      return;
+    }
+    if (hover === 'lamp') { lightsOn = !lightsOn; return; }
+    if (hover === 'badges') { if (near === 'badges' && ['opensauce', 'nasa', 'htn'].includes(badge)) hold(badge); else if (near !== 'badges') onPick('badges'); else wearing.push(badge, 2.4); return; }
+    if (hover) { if (near === 'koganeee' && hover === near) stage.takeApart(); else if (near === hover) M[hover]?.poke?.(); else onPick(hover); }
+  });
+  addEventListener('keydown', (e) => {
+    if (!inHand) return;
+    if (e.key === 'Escape') { letGo(); return; }
+    if (e.key === 'f' && !e.ctrlKey && !e.metaKey) { flip(); return; }
+    const d = wearing.keys[e.key];
+    if (d && inHand.id === 'htn') { e.preventDefault(); wearing.steer(d); }
+  });
+
+  // Watch the frame rate: give up effects before smoothness, and add them when there is room. One failed try is remembered.
+  let sum = 0;
+  let count = 0;
+  let prev = 0;
+  let raf = 0;
+  let settled = false; // everything has arrived, so slow frames are the machine's own
+  let pinned = false;
+  const judge = (ms) => {
+    if (!settled || pinned || ms > 250) return;
+    sum += ms;
+    if (++count < 60) return;
+    const mean = sum / count;
+    sum = count = 0;
+    if (mean > 23 && tier > 0) { cap = --tier; remembered.set(cap); size(); } else if (mean < 18.5 && tier < cap) { tier++; size(); }
+  };
+  const tick = (now) => {
+    if (!running) return;
+    raf = requestAnimationFrame(tick);
+    const ms = Math.max(0, now - prev); // the first frame can be stamped earlier than start()
+    prev = now;
+    judge(ms);
+    render(Math.min(ms / 1000, 0.05));
+  };
+
+  const stage = {
+    /** True once the last picture has arrived. */
+    complete: false,
+    canvas, host, camera, scene, renderer, M, get wearing() { return wearing; }, hold, letGo, flip, VIEWS,
+    get near() { return near; },
+    get held() { return inHand?.id ?? null; },
+    get flipped() { return grab.flipped; },
+    get tier() { return tier; },
+    setTier(v) { tier = v; pinned = true; size(); },
+    takeApart(v = !M.koganeee?.apart) { choice = v; if (reduced.matches) { stay = 9; render(0); } },
+    /** Another role's page has the same projects in a different order. */
+    setStops(list) { stops = list; listShots(); poses = stops.map((x) => pose(x.id)); },
+    /** Position along the stops: 0 is the whole bench, 1 the first project, and so on. */
+    go(v) { if (inHand && Math.abs(v - where) > 0.02 && stops[Math.round(v)]?.id !== 'badges') letGo(); where = v; },
+    setMood(m) { mood = m; },
+    get lamp() { return lightsOn; },
+    setLamp(v) { lightsOn = v; },
+    pointer, render,
+    /** Safe to call again: if the browser dropped our frames while the page was hidden, this picks them up. */
+    start() { const t = performance.now(); if (running && t - prev < 600) return; cancelAnimationFrame(raf); running = true; prev = t; raf = requestAnimationFrame(tick); },
+    stop() { running = false; cancelAnimationFrame(raf); },
+  };
+  /** Compiles what is new in the background, for the picture it will be drawn into, so that no frame has to wait for it. */
+  const warmUp = (what, target = shaded.color) => {
+    const was = renderer.getRenderTarget();
+    renderer.setRenderTarget(target);
+    const done = what.isMaterial ? renderer.compileAsync(new THREE.Mesh(plate, what), camera) : renderer.compileAsync(what, camera, scene);
+    renderer.setRenderTarget(was);
+    return done.catch(() => {});
+  };
+  const plate = new THREE.PlaneGeometry(2, 2);
+  const nextFrame = () => new Promise((r) => { setTimeout(r); });
+  /** Adds a project to the room as soon as it is there. */
+  const bring = async (id, make) => {
+    try {
+      const m = await make();
+      touch(fuse(m.g), PRINTED.includes(id), ON_FLOOR.includes(id));
+      await warmUp(m.g);
+      M[id] = m;
+      scene.add(m.g);
+      if (id === 'koganeee') names = callouts(host, { get size() { return { w, h }; }, project(v) { const p = v.project(camera); return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h }; } }, m.labels, () => (w > 900 ? [0.425, 0.975] : [0.02, 0.98]));
+      if (shown && !running) render(0);
+    } catch (err) { console.error(`Could not set up ${id}`, err); }
+    await nextFrame();
+  };
+
+  host.append(canvas);
+  new ResizeObserver(fit).observe(host);
+  fit();
+  scene.environment = still.reflect();
+  const { find, mix } = shaded;
+  await Promise.all([
+    warmUp(scene), warmUp(find.material, shaded.half), ...[mix.material, focus.quad.material, grade.quad.material, bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial].map((m) => warmUp(m, composer.renderTarget1)), warmUp(edges.material, null), warmUp(grade.quad.material, null),
+    bring('dum-e', () => arm), bring('koganeee', () => kog),
+  ]);
+  const rest = (async () => {
+    await bring('maglev', () => make.maglev(V(40, 0, 190)));
+    await bring('fpga-fluid', () => make.fluid(V(300, 0, 335), matrixGlow));
+    await bring('ar-debugger', () => make.debuggerBench(V(505, 0, 330), V(340, 0, 60)));
+    await bring('gift-of-time', () => make.clock());
+    await bring('flight-controller', () => make.controller(V(-240, 0, 300)));
+    await bring('boxing-sim', () => make.boxing(V(830, 104, 250)));
+    const worn = make.badges(badgeBoard);
+    await warmUp(fuse(badgeBoard));
+    await Promise.all(worn.ready);
+    scene.add(badgeBoard);
+    wearing = worn;
+    await bring('sumobot', () => make.sumo());
+    await bring('bawlie', async () => { const m = await make.bawlie(); m.g.position.set(SAND.x, FLOOR + SAND.fill, SAND.z); return m; });
+  })();
+  // The still picture gives way when the bench is complete, or after a moment at most: the last things can join a running room.
+  await Promise.race([rest, new Promise((r) => { setTimeout(r, 1500); })]);
+  shown = true;
+  render(0);
+  onReady?.(stage);
+  await rest;
+  settled = true;
+  pics = await Promise.all([...area.querySelectorAll('[data-shot]')].map((el) => picture(el.dataset.shot).ready.catch(() => null)));
+  await still.refine(coarse ? '' : 'fine');
+  stage.complete = true;
+  if (!running) render(0);
+  return stage;
+}

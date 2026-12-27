@@ -1,0 +1,59 @@
+---
+import Cover from '../components/Cover.astro';
+import Scene from '../components/Scene.astro';
+import Part from '../components/Part.astro';
+import Fig from '../components/Fig.astro';
+import { url } from '../lib.js';
+const { p, s } = Astro.props;
+const open = s();
+const digit = s('How a digit works');
+const print = s('Making it printable');
+const next = s('Next');
+---
+<Cover p={p}>
+  <div class="controls"><div class="modes">{[['time', 'Time'], ['wave', 'Wave'], ['sound', 'Sound']].map(([v, l]) => <button type="button" data-c="mode" value={v} aria-pressed="false">{l}</button>)}</div></div>
+</Cover>
+
+<section class="wrap sect g"><div class="c8 f5"><Part s={open} big /></div></section>
+
+<section class="wrap sect g">
+  <div class="c5"><h2 class="big" set:html={digit.title} /></div>
+  <div class="c6 f7 prose" set:html={digit.html} />
+  <div class="digits"><Scene id="digits" /></div>
+</section>
+
+<section class="apart" data-scroll-open>
+  <div class="hold">
+    <Scene id="clock" name="clock-apart" view="explode" />
+    <p class="wrap order">Front to back: hands, printed frame, gears, 48 servos, boards and power, wood back.</p>
+  </div>
+</section>
+
+<section class="back on-dark">
+  <img src={url('/media/clock-back.webp')} alt="The back of the clock in CAD. Two geared servos sit behind each of the 24 dials." loading="lazy" />
+  <div class="sizes" aria-hidden="true"><span>Section 1</span><span>Section 2</span><span>Section 3</span><span>Section 4</span></div>
+  <div class="wrap g"><div class="c8"><Part s={print} /></div></div>
+</section>
+
+<section class="wrap sect g">
+  <div class="c8"><Fig html={print.figs[1]} class="paper" /></div>
+  <div class="c4 low"><Part s={next} /></div>
+  <div class="c7 f6"><Fig html={print.figs[0]} class="bleed" /></div>
+</section>
+
+<section class="wrap sect"><Fig html={print.figs[2]} /></section>
+
+<style>
+  .big { font-size: clamp(32px, 4vw, 54px); letter-spacing: -0.022em; line-height: 1.04; }
+  .digits { height: clamp(150px, 18vw, 250px); margin-top: 24px; }
+  .digits :global(.scene), .hold :global(.scene) { height: 100%; }
+  .apart { height: 240svh; background: color-mix(in srgb, var(--band) 11%, #0e0f12); margin-top: clamp(72px, 10vw, 150px); }
+  .hold { position: sticky; top: 0; height: 100svh; }
+  .order { display: none; }
+  .back { background: #17181b; padding-bottom: clamp(56px, 7vw, 112px); }
+  .back img { width: 100%; }
+  .sizes { display: grid; grid-template-columns: repeat(4, 1fr); padding-left: 7.2%; font-size: 15px; }
+  .sizes span { padding: 14px 0 0 12px; border-left: 1px solid rgb(255 255 255 / 0.5); height: 56px; }
+  .back .wrap { padding-top: 48px; }
+  @media (max-width: 900px) { .digits { height: 92vw; } .sizes { font-size: 13px; } .sizes span { padding-left: 6px; } .apart { height: 150svh; } .hold { height: 68svh; top: 14svh; } } @media (max-width: 700px) { .hold { display: grid; grid-template-rows: minmax(0, 1fr) auto; } .hold .order { display: block; padding-bottom: 24px; } }
+</style>

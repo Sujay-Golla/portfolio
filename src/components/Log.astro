@@ -1,0 +1,25 @@
+---
+import { url, prose, day } from '../lib.js';
+import { getEntry } from 'astro:content';
+const { l, single = false } = Astro.props;
+const d = l.data;
+const p = d.project && (await getEntry(d.project));
+const T = single ? 'h1' : 'h2';
+---
+<article class:list={['log', d.kind]}>
+  <div class="meta">
+    <p><time datetime={d.date.toISOString().slice(0, 10)}>{day(d.date)}</time></p>
+    {p && <p><a href={url(`/projects/${p.id}/`)}>{p.data.title}</a></p>}
+    {d.hours && <p>{d.hours} hours</p>}
+    {d.kind === 'ship' && <p>Shipped</p>}
+  </div>
+  <div>
+    <T>{single ? d.title : <a href={url(`/devlog/${l.id}/`)}>{d.title}</a>}</T>
+    <div class="prose">
+      <Fragment set:html={prose(l.rendered?.html)} />
+      {d.images.length > 0 && (
+        <div class="row">{d.images.map((i) => <figure><a href={url(i.src)}><img src={url(i.src)} alt={i.alt} loading="lazy" /></a></figure>)}</div>
+      )}
+    </div>
+  </div>
+</article>

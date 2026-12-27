@@ -1,0 +1,91 @@
+---
+import Cover from '../components/Cover.astro';
+import Controls from '../components/Controls.astro';
+import Part from '../components/Part.astro';
+import Fig from '../components/Fig.astro';
+import { url } from '../lib.js';
+const { p, s } = Astro.props;
+const open = s();
+const up = s('Bring-up');
+const rev = s('What changes in revision B');
+const layers = [['CuTop', 'Top', 'Parts, RF and short signals', '#d98b4a'], ['CuIn1', 'Inner 1', 'Unbroken ground', '#c9cfd4'], ['CuIn2', 'Inner 2', 'Power', '#e4b05a'], ['CuBottom', 'Bottom', 'Motor and peripheral runs', '#7fb6d8']];
+// Where each finding sits, from the KiCad file, in the order of the table in the Markdown.
+const spots = [[168.4, 68.7], [181.9, 89.5], [172.3, 100.25], [166.7, 60.5], [153.5, 86.5], [153.5, 55.65], [183.5, 82.5]];
+const place = ([x, y]) => `left:${(((x - 121.475) / 66.05) * 100).toFixed(1)}%;top:${(((y - 48.975) / 71.05) * 100).toFixed(1)}%`;
+const rows = [...rev.html.matchAll(/<tr>\s*<td>([\s\S]*?)<\/td>\s*<td>([\s\S]*?)<\/td>/g)].map((m) => [m[1], m[2]]);
+const rest = rev.html.replace(/<table>[\s\S]*?<\/table>/, '');
+---
+<Cover p={p}><Controls id="fc" /></Cover>
+
+<section class="wrap sect g">
+  <div class="c7"><Part s={open} big /></div>
+</section>
+
+<section class="full stackup">
+  <div class="wrap">
+    <div class="sheets">
+      {layers.map(([f, name, what, c]) => (
+        <figure><div class="sheet" style={`--c:${c};--m:url(${url(`/pcb/${f}.webp`)})`} role="img" aria-label={`Copper on the ${name.toLowerCase()} layer`}></div><figcaption><strong>{name}</strong>{what}</figcaption></figure>
+      ))}
+    </div>
+  </div>
+</section>
+
+<section class="pairshot"><Fig html={open.figs[0]} /></section>
+
+<section class="wrap sect g">
+  <div class="c5 stick"><Part s={up} /></div>
+  <div class="c6 f7 stack shots">{up.figs.map((f) => <Fig html={f} class="bleed" />)}</div>
+</section>
+
+<section class="full" data-findings>
+  <div class="wrap g">
+    <h2 class="big" set:html={rev.title} />
+    <div class="c5 stick">
+      <div class="plan">
+        <img src={url('/pcb/CuTop.webp')} alt="Top of the board with the seven findings marked" />
+        <img src={url('/pcb/SilkTop.webp')} alt="" />
+        {rows.map((_, i) => spots[i] && <i style={place(spots[i])} data-spot={i}></i>)}
+      </div>
+    </div>
+    <div class="c7">
+      <ol class="finds">{rows.map(([a, b], i) => <li data-find={i}><h3 set:html={a} /><p set:html={b} /></li>)}</ol>
+      <div class="prose" set:html={rest} />
+    </div>
+  </div>
+</section>
+
+<script>
+  // Point at a finding, or scroll to it on a phone, to see where it is on the board.
+  const root = document.querySelector('[data-findings]');
+  if (root) {
+    const pick = (i) => root.querySelectorAll('[data-find], [data-spot]').forEach((e) => e.classList.toggle('on', (e.dataset.find ?? e.dataset.spot) === i));
+    const finds = [...root.querySelectorAll('[data-find]')];
+    finds.forEach((e) => e.addEventListener('pointerenter', () => pick(e.dataset.find)));
+    const seen = new IntersectionObserver((es) => { const e = es.find((x) => x.isIntersecting); if (e) pick(e.target.dataset.find); }, { rootMargin: '-48% 0px -48% 0px' });
+    finds.forEach((e) => seen.observe(e));
+    pick('0');
+  }
+</script>
+
+<style>
+  .sheets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(20px, 3vw, 48px); }
+  .sheet { aspect-ratio: 66.05 / 71.05; background: #114d37; position: relative; }
+  .sheet::after { content: ''; position: absolute; inset: 0; background: var(--c); mask: var(--m) center / 100% 100%; -webkit-mask: var(--m) center / 100% 100%; }
+  .sheets figcaption { color: #fff; font-size: 16px; margin-top: 16px; line-height: 1.4; }
+  .sheets strong { display: block; font-size: 21px; font-weight: 620; }
+  .pairshot :global(img) { width: 100%; height: min(78vh, 58vw); object-fit: cover; }
+  .pairshot :global(figcaption) { max-width: calc(var(--max) + 2 * var(--gutter)); margin: 10px auto 0; padding-inline: var(--gutter); }
+  .big { font-size: clamp(32px, 4vw, 54px); letter-spacing: -0.022em; line-height: 1.04; margin-bottom: 16px; }
+  .plan { position: relative; background: #0f4a34; aspect-ratio: 66.05 / 71.05; }
+  .plan img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .plan img:first-child { opacity: 0.34; }
+  .plan i { position: absolute; width: 20px; height: 20px; margin: -10px; border-radius: 50%; border: 3px solid #ffb400; transition: transform 0.25s, background 0.25s, box-shadow 0.25s; }
+  .plan i.on { background: #ffb400; transform: scale(1.7); box-shadow: 0 0 0 7px rgb(255 180 0 / 0.3); }
+  .finds { list-style: none; margin: 0; padding: 0; }
+  .finds li { padding-block: 20px; border-top: 1px solid rgb(255 255 255 / 0.2); opacity: 0.62; transition: opacity 0.25s; }
+  .finds li.on { opacity: 1; }
+  .finds p { margin-top: 4px; }
+  .finds + div { margin-top: 28px; }
+  @media (max-width: 900px) { .sheets { grid-template-columns: 1fr 1fr; } .plan { max-width: 420px; } .finds li { opacity: 1; } .full .stick { position: sticky; top: 0; z-index: 1; background: #12201c; padding-block: 8px; } .plan { width: 58%; margin-inline: auto; } }
+</style>
