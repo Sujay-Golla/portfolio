@@ -17,7 +17,7 @@ export const mesh = (geo, mat, x = 0, y = 0, z = 0) => {
 };
 export const box = (w, h, d, mat, x, y, z, r = 0) => mesh(r ? new RoundedBoxGeometry(w, h, d, 3, r) : new THREE.BoxGeometry(w, h, d), mat, x, y, z);
 export const rod = (r, l, mat, x, y, z, axis = 'y', r2 = r) => {
-  const m = mesh(new THREE.CylinderGeometry(r2, r, l, r > 40 ? 72 : 36), mat, x, y, z);
+  const m = mesh(new THREE.CylinderGeometry(r2, r, l, r > 40 ? 72 : r > 9 ? 36 : r > 3 ? 24 : 14), mat, x, y, z);
   if (axis === 'x') m.rotation.z = Math.PI / 2;
   if (axis === 'z') m.rotation.x = Math.PI / 2;
   return m;

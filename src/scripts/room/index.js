@@ -3,6 +3,7 @@ import { callouts, clamp, damp, lerp, reduced, smooth } from '../stage.js';
 import { bins, monitorScreen, printer } from './props.js';
 import { bakedRoom } from './light.js';
 import { fuse } from './fuse.js';
+import { effort } from './shine.js';
 import { touch } from './touch.js';
 import { blank, picture, sharpen } from '../pictures.js';
 import { Finish } from './finish.js';
@@ -16,12 +17,13 @@ const ON_FLOOR = ['sumobot', 'bawlie'];
 const PRINTED = ['dum-e', 'koganeee', 'gift-of-time', 'boxing-sim', 'sumobot'];
 const OVER = 5.2e6; // candela, matched to the baked light on the table top
 const LAMPLIGHT = 6.5e5;
-/** What each step up buys. `pixels` is millions drawn, `samples` smooths edges, `shade` and `defocus` are readings per pixel. */
+/** What each step up buys. `pixels` is millions drawn, `samples` smooths edges, `shade` and `defocus` are readings per pixel,
+ * `lean` surfaces are the quick kind: see shine.js. */
 const QUALITY = [
-  { pixels: 0.75, samples: 2, shadow: 1024, full: false, glow: false, smooth: false, shade: 0, defocus: 0 },
-  { pixels: 1.3, samples: 4, shadow: 1024, full: false, glow: true, smooth: false, shade: 0, defocus: 0 },
-  { pixels: 2.1, samples: 4, shadow: 2048, full: true, glow: true, smooth: true, shade: 12, defocus: 18 },
-  { pixels: 4, samples: 4, shadow: 2048, full: true, glow: true, smooth: true, shade: 16, defocus: 32 },
+  { pixels: 0.75, samples: 2, lean: true, shadow: 1024, full: false, glow: false, smooth: false, shade: 0, defocus: 0 },
+  { pixels: 1.3, samples: 4, lean: true, shadow: 1024, full: false, glow: true, smooth: false, shade: 0, defocus: 0 },
+  { pixels: 2.1, samples: 4, lean: false, shadow: 2048, full: true, glow: true, smooth: true, shade: 12, defocus: 18 },
+  { pixels: 4, samples: 4, lean: false, shadow: 2048, full: true, glow: true, smooth: true, shade: 16, defocus: 32 },
 ];
 const MOODS = { blue: 0x2f7dff, amber: 0xff8a2b, red: 0xff2a3c, green: 0x28d17c, white: 0xcfdcff };
 
@@ -103,7 +105,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     const l = new THREE.SpotLight(c, i, 0, angle, pen, 2);
     l.position.copy(pos);
     l.target.position.copy(at);
-    if (shadow) { l.castShadow = true; l.shadow.mapSize.set(shadow, shadow); l.shadow.camera.near = 60; l.shadow.camera.far = 4200; l.shadow.normalBias = 1.6; l.shadow.bias = -0.0004; l.shadow.radius = soft; }
+    if (shadow) { l.castShadow = true; l.shadow.autoUpdate = false; l.shadow.mapSize.set(shadow, shadow); l.shadow.camera.near = 60; l.shadow.camera.far = 4200; l.shadow.normalBias = 1.6; l.shadow.bias = -0.0004; l.shadow.radius = soft; }
     scene.add(l, l.target);
     return l;
   };
@@ -165,7 +167,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
       finish.effort(q);
       cast(over, q.shadow);
       cast(deskLight, q.shadow / 2);
-      renderer.shadowMap.needsUpdate = true;
+      over.shadow.needsUpdate = deskLight.shadow.needsUpdate = renderer.shadowMap.needsUpdate = true;
     }
     // Never more pixels than the screen has, and never more than the machine is good for.
     const r = Math.min(devicePixelRatio, Math.max(0.6, Math.sqrt((q.pixels * 1e6) / (w * h))));
@@ -173,7 +175,15 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     renderer.setSize(w, h, false);
     finish.setSize(canvas.width, canvas.height);
   };
-  const speed = pace(renderer, { coarse, change: () => { size(); if (shown && !running) render(0); } });
+  let busy = false; // while other shaders are being made, the last picture stays up
+  const speed = pace(renderer, {
+    coarse,
+    async change() {
+      if (shown && !busy && effort(scene, QUALITY[speed.tier].lean)) { busy = true; await warmUp(scene); busy = false; }
+      size();
+      if (shown && !running) render(0);
+    },
+  });
 
   // Camera: blends between two stops, plus a small lean toward the pointer.
   const pointer = { x: 0, y: 0, inside: false };
@@ -392,8 +402,11 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     const k = near === 'koganeee' && M.koganeee ? camera.position.distanceTo(M.koganeee.g.position) : near === 'bawlie' && M.bawlie ? lerp(look.dist, camera.position.distanceTo(tmp.copy(M.bawlie.at).add(M.bawlie.g.position)), 0.7) : look.dist;
     lens.focus.value = inHand ? lerp(look.dist, camera.position.distanceTo(inHand.m.position), smooth(grab.t)) : k;
     lens.open.value = clamp(900 / lens.focus.value, 0.25, 1.7) * (inHand ? 0.7 : near === 'ar-debugger' ? 0.45 : 1);
-    // Shadows are soft and their owners slow, so every second or third frame is enough.
-    if (!dt || frame % (speed.tier ? 2 : 3) === 0) renderer.shadowMap.needsUpdate = true;
+    // Shadows are soft and their owners slow, so every second or third frame is enough. The two lamps take turns.
+    const turn = frame % (speed.tier ? 2 : 3);
+    over.shadow.needsUpdate = !dt || turn === 0;
+    deskLight.shadow.needsUpdate = !dt || turn === 1;
+    renderer.shadowMap.needsUpdate = over.shadow.needsUpdate || deskLight.shadow.needsUpdate;
     finish.render(dt);
   };
 
@@ -445,7 +458,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     if (!running) return;
     raf = requestAnimationFrame(tick);
     alive = now;
-    if (!speed.due(now)) return;
+    if (busy || !speed.due(now)) return;
     const ms = Math.max(0, now - prev); // the first frame can be stamped earlier than start()
     prev = now;
     speed.begin(ms);
@@ -479,6 +492,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   };
   /** Compiles what is new in the background, for the picture it will be drawn into, so that no frame has to wait for it. */
   const warmUp = (what, target = finish.color) => {
+    if (what.isObject3D) effort(what, QUALITY[speed.tier].lean);
     const was = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
     const done = what.isMaterial ? renderer.compileAsync(new THREE.Mesh(plate, what), camera) : renderer.compileAsync(what, camera, scene);

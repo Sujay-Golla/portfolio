@@ -8,18 +8,7 @@ import { blank, picture } from '../pictures.js';
 import { quality } from '../quality.js';
 import { GROUPS, LIGHT, SURFACE, SURFACES } from './first.js';
 import { photo } from './props.js';
-
-// Wider, smoother shadows than the built-in five samples. Most of the picture is fully lit or fully shaded: the four
-// outermost samples tell, and only the soft edge of a shadow gets all fourteen.
-const pars = THREE.ShaderChunk.shadowmap_pars_fragment;
-const from = pars.indexOf('shadow = (\n');
-const to = pars.indexOf(') * 0.2;', from);
-if (from > 0 && to > 0) THREE.ShaderChunk.shadowmap_pars_fragment = `${pars.slice(0, from)}if ( shadowIntensity <= 0.0 ) return 1.0;
-				shadow = 0.0;
-				for ( int k = 10; k < 14; k ++ ) shadow += textureLod( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( k, 14, phi ) * radius, shadowCoord.z ), 0.0 );
-				if ( shadow < 0.01 || shadow > 3.99 ) return mix( 1.0, shadow * 0.25, shadowIntensity );
-				for ( int k = 0; k < 10; k ++ ) shadow += textureLod( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( k, 14, phi ) * radius, shadowCoord.z ), 0.0 );
-				shadow /= 14.0;${pars.slice(to + 8)}`;
+import './shine.js';
 
 const nextFrame = () => new Promise((r) => { setTimeout(r, 30); });
 
@@ -65,16 +54,14 @@ export function bakedRoom(renderer) {
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { uLamp: mix.lamp, uRoom: mix.room, uStrip: mix.strip, tLamp: light[`${set}-lamp`], tRoom: light[`${set}-room`], tStrip: light[`${set}-strip`], uScale: { value: new THREE.Vector3(...GROUPS.map((g) => scale[`${set}-${g}`])) } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uv1;\nvarying vec2 vLight;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLight = vec2(uv1.x, 1.0 - uv1.y);');
-      // Real-time lights only add their glint here, and tell where something moving is in the way.
-      const lit = THREE.ShaderChunk.lights_fragment_begin.replace('( NUM_DIR_LIGHTS > 0 )', '( 0 )').replace('directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( spotShadowMap[ i ]', 'way[ i ] = ( directLight.visible && receiveShadow ) ? getShadow( spotShadowMap[ i ]').replace('vSpotLightCoord[ i ] ) : 1.0;', 'vSpotLightCoord[ i ] ) : 1.0;\n\t\tdirectLight.color *= way[ i ];');
+      // The two lamps only add their glint here, and tell where something moving is in the way.
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D tLamp, tRoom, tStrip; uniform float uLamp, uRoom; uniform vec3 uStrip, uScale; varying vec2 vLight;\nvec3 stored(sampler2D t, float k) { return pow(texture2D(t, vLight).rgb, vec3(2.4)) * k; }')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D tLamp, tRoom, tStrip; uniform float uLamp, uRoom; uniform vec3 uStrip, uScale; varying vec2 vLight;\n// The light was stored to the power 1 / 2.4. This undoes it to within 0.4 %, in half the time of pow().\nvec3 stored(sampler2D t, float k) { vec3 c = texture2D(t, vLight).rgb; return c * c * (0.0629 + 1.1106 * sqrt(c) - 0.1773 * c) * k; }')
         .replace('#include <roughnessmap_fragment>', m.vertexColors ? 'float roughnessFactor = vColor.a;' : '#include <roughnessmap_fragment>')
-        .replace('#include <lights_fragment_begin>', `float way[2]; way[0] = way[1] = 1.0;\n${lit}`)
+        .replace('#include <lights_physical_fragment>', '#define BAKED\n#include <lights_physical_fragment>')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           vec3 baked = stored(tLamp, uScale.x) * uLamp * mix(0.12, 1.0, way[1]) + stored(tRoom, uScale.y) * uRoom * mix(0.45, 1.0, way[0]) + stored(tStrip, uScale.z).r * uStrip;
-          reflectedLight.directDiffuse = vec3(0.0);
-          reflectedLight.indirectDiffuse = baked * material.diffuseContribution;
+          reflectedLight.indirectDiffuse = baked * matte;
           float seen = clamp(dot(baked, vec3(0.3, 0.6, 0.1)) * 3.2, 0.0, 1.0);
           reflectedLight.indirectSpecular *= seen;`);
     };

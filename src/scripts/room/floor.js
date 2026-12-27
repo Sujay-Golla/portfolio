@@ -151,13 +151,15 @@ function sandbox(W, D, pits) {
         diffuseColor.rgb *= corner * clamp(1.0 - dip * 0.06, 0.55, 1.12);`)
       .replace('#include <normal_fragment_maps>', `
         vec2 slope = vec2(texture2D(tSand, vS + vec2(uCell.x, 0.0)).r - texture2D(tSand, vS - vec2(uCell.x, 0.0)).r, texture2D(tSand, vS + vec2(0.0, uCell.y)).r - texture2D(tSand, vS - vec2(0.0, uCell.y)).r) / (2.0 * uCell * uSize);
-        slope += vec2(grainy(mm + vec2(0.5, 0.0)) - grainy(mm - vec2(0.5, 0.0)), grainy(mm + vec2(0.0, 0.5)) - grainy(mm - vec2(0.0, 0.5))) * 0.55 * close;
+        #ifndef LEAN
+          slope += vec2(grainy(mm + vec2(0.5, 0.0)) - grainy(mm - vec2(0.5, 0.0)), grainy(mm + vec2(0.0, 0.5)) - grainy(mm - vec2(0.0, 0.5))) * 0.55 * close;
+        #endif
         normal = normalize((viewMatrix * vec4(normalize(vec3(-slope.x, 1.0, -slope.y)), 0.0)).xyz);`)
-      .replace('#include <lights_fragment_begin>', offFloor)
+      .replace('#include <lights_fragment_begin>', offFloor())
       .replace('#include <lights_fragment_end>', dimmer);
   };
   m.customProgramCacheKey = () => 'sand';
-  const top = new THREE.Mesh(new THREE.PlaneGeometry(W, D, nx - 1, nz - 1).rotateX(-Math.PI / 2), m);
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(W, D, 186, 128).rotateX(-Math.PI / 2), m);
   top.receiveShadow = true;
   top.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.hypot(W, D) / 2 + 40); // the shader moves its points
 
@@ -191,7 +193,7 @@ function sandbox(W, D, pits) {
 }
 
 /** The desk stands between the lamp and the floor, so nothing down here is lit by it, and less light bounces in. */
-export const offFloor = THREE.ShaderChunk.lights_fragment_begin.replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', 'getSpotLightInfo( spotLight, geometryPosition, directLight );\n\t\tif ( UNROLLED_LOOP_INDEX == 1 ) directLight.color *= 0.0;');
+export const offFloor = () => `#define ON_FLOOR\n${THREE.ShaderChunk.lights_fragment_begin.replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', 'getSpotLightInfo( spotLight, geometryPosition, directLight );\n\t\tif ( UNROLLED_LOOP_INDEX == 1 ) directLight.color *= 0.0;')}`;
 export const dimmer = '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= 0.62;\nreflectedLight.indirectSpecular *= 0.62;';
 
 const BALL = 78;

@@ -14,9 +14,9 @@ function detail(m) {
         float h3(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
         float cloud(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`)
-      .replace('#include <roughnessmap_fragment>', `${fused ? 'float roughnessFactor = vColor.a;' : '#include <roughnessmap_fragment>'}\nroughnessFactor = clamp(roughnessFactor + (cloud(vSpot * 0.11) * 0.6 + cloud(vSpot * 0.6) * 0.4 - 0.5) * 0.3, 0.05, 1.0);\ndiffuseColor.rgb *= 0.93 + 0.14 * cloud(vSpot * 0.05);`)
+      .replace('#include <roughnessmap_fragment>', `${fused ? 'float roughnessFactor = vColor.a;' : '#include <roughnessmap_fragment>'}\n#ifndef LEAN\nroughnessFactor = clamp(roughnessFactor + (cloud(vSpot * 0.11) * 0.6 + cloud(vSpot * 0.6) * 0.4 - 0.5) * 0.3, 0.05, 1.0);\ndiffuseColor.rgb *= 0.93 + 0.14 * cloud(vSpot * 0.05);\n#endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nfloat fine = 1.0 - smoothstep(0.3, 0.8, fwidth(vSpot.y) / ${PRINTED.toFixed(1)});\nnormal = normalize(normal + vUp * sin(vSpot.y * ${(Math.PI * 2 / PRINTED).toFixed(4)}) * ridges * fine);`);
-    if (floor) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', offFloor).replace('#include <lights_fragment_end>', dimmer);
+    if (floor) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', offFloor()).replace('#include <lights_fragment_end>', dimmer);
   };
   m.customProgramCacheKey = () => `detail${floor ? '-floor' : ''}${fused ? '-fused' : ''}`;
 }
