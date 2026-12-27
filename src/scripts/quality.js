@@ -5,5 +5,7 @@ export const simple = document.documentElement.classList.contains('simple');
 export const quality = {
   /** Whether to load the larger pictures. */
   fine: !matchMedia('(pointer: coarse)').matches,
+  /** Set for weak graphics cards, which take pictures at a slant less sharply. */
+  lean: false,
   set(v) { try { localStorage.setItem('graphics', v); sessionStorage.removeItem('3d'); } catch { /* private window */ } },
 };

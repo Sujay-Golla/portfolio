@@ -4,6 +4,7 @@ import { clamp, damp, loadParts, metal, plastic, reduced, smooth } from '../stag
 import { box, mesh, rod } from './props.js';
 import { button, chip, face, header, passives, socket, text, tracks } from './parts.js';
 import { rng } from './surfaces.js';
+import { quality } from '../quality.js';
 import { ARENA, FLOOR, SAND } from './layout.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -159,7 +160,7 @@ function sandbox(W, D, pits) {
       .replace('#include <lights_fragment_end>', dimmer);
   };
   m.customProgramCacheKey = () => 'sand';
-  const top = new THREE.Mesh(new THREE.PlaneGeometry(W, D, 186, 128).rotateX(-Math.PI / 2), m);
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(W, D, ...(quality.lean ? [120, 82] : [186, 128])).rotateX(-Math.PI / 2), m);
   top.receiveShadow = true;
   top.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.hypot(W, D) / 2 + 40); // the shader moves its points
 

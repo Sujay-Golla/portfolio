@@ -212,7 +212,8 @@ export class Finish {
     Object.assign(this, { occlude: full, glow, smooth });
     this.find.material.uniforms.samples.value = shade;
     this.defocus.material.uniforms.samples.value = defocus;
-    if (this.color.samples !== samples) { this.color.dispose(); this.color.samples = samples; }
+    // Only the contact shadows and the lens need to know how far away things are, and copying that out takes a while.
+    if (this.color.samples !== samples || this.color.resolveDepthBuffer !== full) { this.color.dispose(); Object.assign(this.color, { samples, resolveDepthBuffer: full }); }
   }
 
   setSize(w, h) {

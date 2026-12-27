@@ -8,6 +8,7 @@ import { touch } from './touch.js';
 import { blank, picture, sharpen } from '../pictures.js';
 import { Finish } from './finish.js';
 import { pace } from './pace.js';
+import { quality } from '../quality.js';
 import { ARENA, BADGES, BINS, BOARD, CLOCK, CORNER, FLOOR, LAMP, LAMP_HEAD, LEFT, MONITOR, PRINTER, SAND, SHELF, TOOLS, WALL } from './layout.js';
 import * as make from './machines.js';
 
@@ -74,6 +75,18 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false; // see `render`
   renderer.localClippingEnabled = true;
+  let busy = false; // while other shaders are being made, the last picture stays up
+  const speed = pace(renderer, {
+    coarse,
+    async change() {
+      if (busy) return;
+      while (shown && effort(scene, QUALITY[speed.tier].lean)) { busy = true; await warmUp(scene); busy = false; }
+      if (stage.complete && !QUALITY[speed.tier].lean) still.roughen();
+      size();
+      if (shown && !running) render(0);
+    },
+  });
+  quality.lean = QUALITY[speed.tier].lean;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x050506);
   const camera = new THREE.PerspectiveCamera(34, 1, 40, 9000);
@@ -175,15 +188,6 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     renderer.setSize(w, h, false);
     finish.setSize(canvas.width, canvas.height);
   };
-  let busy = false; // while other shaders are being made, the last picture stays up
-  const speed = pace(renderer, {
-    coarse,
-    async change() {
-      if (shown && !busy && effort(scene, QUALITY[speed.tier].lean)) { busy = true; await warmUp(scene); busy = false; }
-      size();
-      if (shown && !running) render(0);
-    },
-  });
 
   // Camera: blends between two stops, plus a small lean toward the pointer.
   const pointer = { x: 0, y: 0, inside: false };
@@ -559,7 +563,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   speed.watch();
   pics = await Promise.all([...area.querySelectorAll('[data-shot]')].map((el) => picture(el.dataset.shot).ready.catch(() => null)));
   await sharpen(renderer);
-  await still.refine(speed.tier > 1 && !coarse ? 'fine' : '');
+  await still.refine(speed.tier > 1 && !coarse ? 'fine' : '', QUALITY[speed.tier].lean);
   mark('fine');
   stage.complete = true;
   if (!running) render(0);

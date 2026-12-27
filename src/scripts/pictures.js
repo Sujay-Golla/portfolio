@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { blob } from './files.js';
 import { asset } from './math.js';
+import { quality } from './quality.js';
 
 const plain = new THREE.TextureLoader();
 const decode = async (path) => createImageBitmap(await blob(path), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
@@ -11,7 +12,7 @@ export function picture(path, { srgb = true, repeat = false, sharp = 8, later } 
   const t = new THREE.Texture();
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = sharp;
+  t.anisotropy = quality.lean ? sharp / 4 : sharp;
   const fill = async () => {
     try {
       t.image = await decode(path);

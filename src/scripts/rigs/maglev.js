@@ -113,7 +113,7 @@ export async function buildMaglev({ glow = 1, near = true } = {}) {
   };
   wire.customProgramCacheKey = () => 'coil';
   const coils = new THREE.InstancedMesh(new THREE.LatheGeometry(section(24, 22, true), 48), wire, run.coils);
-  const far = new THREE.InstancedMesh(new THREE.LatheGeometry(section(1, 1, false), 24), wire, run.coils);
+  const far = new THREE.InstancedMesh(new THREE.LatheGeometry(section(1, 1, false), 16), wire, run.coils);
   const amps = new THREE.InstancedBufferAttribute(new Float32Array(run.coils), 1);
   const cores = new THREE.InstancedMesh(new THREE.CylinderGeometry(ri - 0.1, ri - 0.1, h, 20), plastic(0x15171a, 0.7), run.coils);
   const m = new THREE.Matrix4();
