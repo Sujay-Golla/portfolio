@@ -93,7 +93,7 @@ export async function buildMaglev({ glow = 1, near = true } = {}) {
   // Circuit board under the coils
   const art = document.createElement('canvas');
   art.width = art.height = 1536;
-  const c = art.getContext('2d');
+  const c = art.getContext('2d', { willReadFrequently: true }); // see `paint` in room/surfaces.js
   const k = 1536 / (tile * 3);
   c.fillStyle = '#0b1a16'; c.fillRect(0, 0, 1536, 1536);
   c.lineWidth = 2.4;

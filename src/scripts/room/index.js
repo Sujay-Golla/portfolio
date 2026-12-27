@@ -74,6 +74,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   mark('code');
   const canvas = document.createElement('canvas');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking for them means waiting for the graphics card
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false; // see `render`
   renderer.localClippingEnabled = true;
@@ -516,10 +517,32 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   };
   const plate = new THREE.PlaneGeometry(2, 2).deleteAttribute('normal'); // as in every full-screen pass
   const nextFrame = () => new Promise((r) => { setTimeout(r); });
+  /** Hands shapes and pictures to the graphics card before they are needed, by drawing `what` once at the size of a stamp, from
+   *  where everything can be seen. Otherwise the first picture has to wait for all of it, and later ones for what comes into view. */
+  const stamp = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType });
+  const afar = new THREE.PerspectiveCamera(70, 1, 10, 3e4);
+  afar.position.set(0, 1500, 9000);
+  const handOver = (what) => {
+    const hidden = [];
+    const show = (o, v) => { if (o.visible !== v) { o.visible = v; hidden.push([o, !v]); } };
+    for (const o of scene.children) if (o !== what && !o.isLight) show(o, false);
+    what.traverse((o) => { show(o, true); });
+    const was = renderer.getRenderTarget();
+    renderer.setRenderTarget(stamp);
+    renderer.render(scene, afar);
+    renderer.setRenderTarget(was);
+    for (const [o, v] of hidden) o.visible = v;
+  };
+  const upload = (what) => what.traverse((o) => {
+    for (const m of [o.material ?? []].flat()) for (const t of Object.values(m)) if (t?.isTexture) {
+      if (t.ready) t.ready.then(() => renderer.initTexture(t), () => {}); else if (t.image) renderer.initTexture(t);
+    }
+  });
   /** Adds a project to the room as soon as it is there. Only building it has to wait its turn: the shaders of all are prepared at once. */
   const adding = [];
   const add = (id, group, then) => {
-    adding.push(warmUp(group).then(() => { scene.add(group); then(); if (shown && !running) render(0); }).catch((err) => console.error(`Could not add ${id}`, err)));
+    upload(group);
+    adding.push(warmUp(group).then(() => { scene.add(group); then(); if (!shown) handOver(group); if (shown && !running) render(0); }).catch((err) => console.error(`Could not add ${id}`, err)));
     return nextFrame();
   };
   const bring = async (id, make) => {
@@ -540,7 +563,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   scene.environment = still.environment;
   const early = [warmUp(samples(still.kinds())), warmUp(scene), ...[...finish.passes, ...[...still.passes, ...cover.passes].map((m) => [m])].map(([m, to]) => warmUp(m, to))];
   mark('started');
-  const room = still.ready.then((model) => { mark('room'); scene.add(model); still.reflect(); return warmUp(model); });
+  const room = still.ready.then((model) => { mark('room'); scene.add(model); still.reflect(); upload(model); return warmUp(model).then(() => handOver(model)); });
   const rest = (async () => {
     await bring('dum-e', () => arm);
     await bring('koganeee', () => kog);

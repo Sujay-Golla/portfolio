@@ -5,7 +5,8 @@ export function paint(w, h, draw, { repeat, srgb = true } = {}) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const ctx = c.getContext('2d');
+  // Drawn by the processor: a canvas on the graphics card has to be copied back before three.js can use it, which takes far longer.
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   draw(ctx, w, h);
   const t = new THREE.CanvasTexture(c);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
