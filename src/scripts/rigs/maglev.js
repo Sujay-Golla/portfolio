@@ -22,9 +22,10 @@ const flat = (shape, depth, bevel = 0) => new THREE.ExtrudeGeometry(shape, { dep
 const clear = (color, face, edge, shine = 0.6) => {
   const m = new THREE.MeshPhysicalMaterial({ color, transparent: true, opacity: 1, roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1, depthWrite: false });
   m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float rim = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.2);\ndiffuseColor.a = mix(${face.toFixed(3)}, ${edge.toFixed(3)}, rim);\ndiffuseColor.a = max(diffuseColor.a, min(1.0, dot(totalSpecular, vec3(${shine.toFixed(3)}))));\nvec3 away = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);\nvec2 pane = away.xz / max(away.y, 0.05) - vec2(-0.62, -1.3);\nvec2 inPane = smoothstep(vec2(0.3, 0.42), vec2(0.2, 0.3), abs(pane));\nfloat bright = inPane.x * inPane.y * smoothstep(0.012, 0.03, abs(pane.x)) * step(0.0, away.y) * 0.13;\noutgoingLight = mix(outgoingLight, vec3(0.36, 0.42, 0.5), bright / max(bright + diffuseColor.a, 0.001));\ndiffuseColor.a += bright;\n#include <opaque_fragment>`);
+    s.uniforms.see = { value: new THREE.Vector3(face, edge, shine) };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 see;').replace('#include <opaque_fragment>', `float rim = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.2);\ndiffuseColor.a = mix(see.x, see.y, rim);\ndiffuseColor.a = max(diffuseColor.a, min(1.0, dot(totalSpecular, vec3(see.z))));\nvec3 away = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);\nvec2 pane = away.xz / max(away.y, 0.05) - vec2(-0.62, -1.3);\nvec2 inPane = smoothstep(vec2(0.3, 0.42), vec2(0.2, 0.3), abs(pane));\nfloat bright = inPane.x * inPane.y * smoothstep(0.012, 0.03, abs(pane.x)) * step(0.0, away.y) * 0.13;\noutgoingLight = mix(outgoingLight, vec3(0.36, 0.42, 0.5), bright / max(bright + diffuseColor.a, 0.001));\ndiffuseColor.a += bright;\n#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `clear-${face}-${edge}-${shine}`;
+  m.customProgramCacheKey = () => 'clear';
   return m;
 };
 

@@ -16,7 +16,7 @@ npm run build     # writes dist/
 - `index.js` sets up the room, the lights and the camera. `VIEWS` says where the camera stands for each project, and `TINT` picks the color of the strip lights there.
 - `machines.js` has everything that moves on the bench: the arm and its Benchy, Koganeee, the clock, the boards, the badges and Snake. `floor.js` has the sumo ring and Bawlie's sand pit, and `parts.js` the small electronic parts that they share. The maglev tile is in `src/scripts/rigs/maglev.js`, because its project page uses it too. The pages for the sumo robot, Bawlie and AR Debugger also borrow their models from here.
 - `layout.js` says where the furniture stands, and `set.js` builds everything that never moves from the pieces in `props.js` and `clutter.js`.
-- `light.js` puts the precomputed light on the room, `shade.js` and `finish.js` add contact shadows, focus and color grading, and `touch.js` adds print lines.
+- `light.js` puts the precomputed light on the room, `finish.js` adds contact shadows, focus, glow and color grading, and `touch.js` adds print lines.
 - `public/room` holds the tools and badges, cut out of photos of the real pegboard. `opensauce-back.webp` and `mini-back.webp` are the signed side of the Open Sauce badge, stored mirrored so they line up with the front. Outlines and holes are in `src/scripts/room/cutouts.json`. `public/room/hero.webp` is a picture of the whole bench. It is on the page at once, and stays until the room is ready to move.
 
 The light on the walls and furniture is worked out ahead of time by Blender's path tracer, so moving furniture means running it again (about 25 minutes on four cores):
@@ -30,7 +30,8 @@ node tools/room/slim.mjs /tmp/room/occ.glb 0.4
 python3 tools/room/bake.py 3072 24    # light on every surface
 python3 tools/room/probe.py           # reflections
 python3 tools/room/encode.py          # saves both to public/room/light
-node tools/room/pack.mjs /tmp/room/baked.glb public/models/room.glb
+node tools/room/pack.mjs /tmp/room/baked.glb /tmp/room/packed.glb
+node tools/room/join.mjs /tmp/room/packed.glb public/models/room.glb 0.5   # joins it into about 75 pieces
 ```
 
 The keyboard, book spines, screens and other printed faces come from `node tools/room/clutter.mjs`, which draws `public/room/clutter.webp`. Run it before the export if you change them.
@@ -43,12 +44,18 @@ A new project appears in the list under the bench straight away. To put it on th
 
 ### How it loads
 
-1. `boot.js` starts the downloads listed in `first.js` before the 3D code has arrived. `files.js` hands them over when they are asked for.
-2. `index.js` draws the room with small light maps, then `bring`s in the projects one at a time. `fuse.js` joins their small still parts into a few big ones, which cuts the number of drawing orders per frame to about a third. A part that moves by itself needs `userData.live = true`, or it will be joined to its neighbors and stop moving.
+1. `boot.js` asks for the 3D code and starts the downloads listed in `first.js` beside it. `files.js` hands them over when they are asked for. The build zips every model (`astro.config.mjs`), and pictures with a `later` version start small.
+2. `index.js` has the graphics card prepare the common materials while the files are on their way, then `bring`s in the projects. `fuse.js` joins their small still parts into a few big ones, which cuts the number of drawing orders per frame. A part that moves by itself needs `userData.live = true`, or it will be joined to its neighbors and stop moving.
 3. Everything is compiled in the background for the picture it will be drawn into, and every light and texture slot exists from the start. Adding a light or a texture slot later makes the graphics card recompile every material, which is a visible stall.
-4. When the bench is running, `light.js` swaps in the sharp light maps and surface detail.
+4. When the bench is running, `sharpen` and `refine` swap in the large pictures and light maps, one at a time.
 
-The room measures its own frame rate. It starts one step below the best quality, moves up when there is time to spare, and gives up effects when there isn't. The result is remembered in the browser.
+### How it stays fast
+
+- `beat.js` draws about 60 pictures a second on every screen. Without it, a 165 Hz or 240 Hz screen keeps the graphics card at full load for no visible gain. After a minute without input it draws half as many.
+- `pace.js` picks one of four levels: first by the name of the graphics card, then by how long the card takes for a picture, where the browser tells. `QUALITY` in `index.js` says what each level draws. The result is remembered in the browser.
+- `finish.js` works out blur, glow and contact shadows at half size or less, and puts them together in one full-size pass.
+
+Press Shift+P on the home page to see the numbers: the graphics card, pictures per second, milliseconds per picture for each step, and when each part of the start was done.
 
 ### High and low graphics
 
@@ -68,7 +75,7 @@ pip install cadquery-ocp trimesh fast-simplification
 npm install --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer
 python3 tools/cad/step2glb.py tools/cad/fc.json
 node tools/cad/pack.mjs fc.glb public/models/fc.glb 0.06   # allowed error in mm
-node tools/cad/pack.mjs clock.glb public/models/hands.glb 0.05 'hand$'   # only these parts; the room needs just the hands
+node tools/cad/pack.mjs clock.glb public/models/hands.glb 0.12 'hand$'   # only these parts; the room needs just the hands
 ```
 
 `public/models/clock.glb` is the whole clock, for its project page. On the home page its case is part of `room.glb`.

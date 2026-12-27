@@ -1,16 +1,13 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { callouts, clamp, damp, lerp, reduced, smooth } from '../stage.js';
 import { bins, monitorScreen, printer } from './props.js';
 import { bakedRoom } from './light.js';
 import { fuse } from './fuse.js';
 import { touch } from './touch.js';
-import { blank, picture } from '../pictures.js';
-import { FocusPass, GradePass } from './finish.js';
+import { blank, picture, sharpen } from '../pictures.js';
+import { Finish } from './finish.js';
+import { pace } from './pace.js';
 import { ARENA, BADGES, BINS, BOARD, CLOCK, CORNER, FLOOR, LAMP, LAMP_HEAD, LEFT, MONITOR, PRINTER, SAND, SHELF, TOOLS, WALL } from './layout.js';
-import { ShadedPass } from './shade.js';
 import * as make from './machines.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -19,6 +16,13 @@ const ON_FLOOR = ['sumobot', 'bawlie'];
 const PRINTED = ['dum-e', 'koganeee', 'gift-of-time', 'boxing-sim', 'sumobot'];
 const OVER = 5.2e6; // candela, matched to the baked light on the table top
 const LAMPLIGHT = 6.5e5;
+/** What each step up buys. `pixels` is millions drawn, `samples` smooths edges, `shade` and `defocus` are readings per pixel. */
+const QUALITY = [
+  { pixels: 0.75, samples: 2, shadow: 1024, full: false, glow: false, smooth: false, shade: 0, defocus: 0 },
+  { pixels: 1.3, samples: 4, shadow: 1024, full: false, glow: true, smooth: false, shade: 0, defocus: 0 },
+  { pixels: 2.1, samples: 4, shadow: 2048, full: true, glow: true, smooth: true, shade: 12, defocus: 18 },
+  { pixels: 4, samples: 4, shadow: 2048, full: true, glow: true, smooth: true, shade: 16, defocus: 32 },
+];
 const MOODS = { blue: 0x2f7dff, amber: 0xff8a2b, red: 0xff2a3c, green: 0x28d17c, white: 0xcfdcff };
 
 /** Where the camera stands for each stop: what it looks at, how much must fit (mm), and from which side. */
@@ -57,14 +61,12 @@ const HIT = {
   lamp: [[LAMP[0] + 60, 420, LAMP[2] + 90], [230, 420, 260]],
 };
 
-// The best quality this machine has managed, kept so that the next visit starts there.
-const remembered = {
-  get() { try { const v = localStorage.getItem('room-quality'); return v === null ? null : +v; } catch { return null; } },
-  set(v) { try { localStorage.setItem('room-quality', v); } catch { /* private window */ } },
-};
-
 export default async function room(host, { stops, onPick, onHover, onInspect, onFlip, onApart, onReady }) {
   const coarse = matchMedia('(pointer: coarse)').matches;
+  /** When each step of the start was done, in milliseconds since the page was opened. */
+  const marks = {};
+  const mark = (name) => { marks[name] = Math.round(performance.now()); };
+  mark('code');
   const canvas = document.createElement('canvas');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
@@ -77,8 +79,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   const nest = V(-150, 590, 150);
   const [arm, kog] = [make.arm(V(-660, -34, -160)), make.drone(nest)];
   for (const m of [arm, kog]) m.catch(() => {}); // reported below, when they are awaited
-  const still = await bakedRoom(renderer);
-  scene.add(still.model);
+  const still = bakedRoom(renderer);
 
   // The parts of the furniture that shine, move or are clear
   const p2s = printer();
@@ -95,7 +96,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   const bar = new THREE.Mesh(new THREE.BoxGeometry(SHELF.w - 60, 4, 8), new THREE.MeshBasicMaterial());
   bar.position.set(SHELF.x, SHELF.y - 16, WALL + 8);
   screen.userData.screen.material.map = blank(14, 16, 20);
-  scene.add(fuse(p2s), screen, fuse(parts), bulb, bar);
+  scene.add(touch(fuse(p2s)), screen, touch(fuse(parts)), bulb, bar);
 
   // Two real lights, for what moves and its shadows. The rest of the light is in the baked room and its reflections.
   const spot = (c, i, pos, at, angle, pen, shadow, soft) => {
@@ -146,25 +147,10 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     t.offset.set((1 - t.repeat.x) / 2, (1 - t.repeat.y) / 2);
   };
 
-  // Post-processing: contact shadows, bloom on the lights, and tone mapping. Dropped on slow machines.
+  // How good the picture is depends on the machine: see `pace`.
   let w = 1;
   let h = 1;
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
-  const shaded = new ShadedPass(scene, camera);
-  const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.2, 0.75, 2.4);
-  const focus = new FocusPass(shaded.color.depthTexture);
-  const grade = new GradePass();
-  composer.addPass(shaded);
-  composer.addPass(focus);
-  composer.addPass(bloom);
-  composer.addPass(grade);
-  const edges = new FXAAPass();
-  composer.addPass(edges);
-  // 3: everything, drawn larger than the screen. 2: all effects. 1: glow only. 0: for slow machines.
-  // The passes and lights only change size or are skipped, so moving between these never compiles anything.
-  const top = coarse ? 2 : 3;
-  let cap = clamp(remembered.get() ?? top, 0, top);
-  let tier = Math.min(cap, top - 1);
+  const finish = new Finish(renderer, scene, camera);
   const cast = (l, s) => {
     if (l.shadow.mapSize.x === s) return;
     l.shadow.mapSize.set(s, s);
@@ -173,23 +159,21 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   };
   let made = null;
   const size = () => {
-    const d = devicePixelRatio;
-    const r = [Math.min(d, 0.8), Math.min(d, 1.25), Math.min(d, 1.5), clamp(d * 1.25, 1.5, 2)][tier];
-    if (made !== tier) {
-      made = tier;
-      bloom.enabled = tier > 0;
-      shaded.occlude = focus.enabled = edges.enabled = tier > 1;
-      cast(over, tier > 2 ? 4096 : tier && !coarse ? 2048 : 1024);
-      cast(deskLight, tier > 2 ? 2048 : 1024);
+    const q = QUALITY[speed.tier];
+    if (made !== q) {
+      made = q;
+      finish.effort(q);
+      cast(over, q.shadow);
+      cast(deskLight, q.shadow / 2);
       renderer.shadowMap.needsUpdate = true;
-      shaded.samples(tier > 2 ? 24 : 14);
-      focus.samples(tier > 2 ? 56 : 26);
     }
+    // Never more pixels than the screen has, and never more than the machine is good for.
+    const r = Math.min(devicePixelRatio, Math.max(0.6, Math.sqrt((q.pixels * 1e6) / (w * h))));
     renderer.setPixelRatio(r);
     renderer.setSize(w, h, false);
-    composer.setPixelRatio(r);
-    composer.setSize(w, h);
+    finish.setSize(canvas.width, canvas.height);
   };
+  const speed = pace(renderer, { coarse, change: () => { size(); if (shown && !running) render(0); } });
 
   // Camera: blends between two stops, plus a small lean toward the pointer.
   const pointer = { x: 0, y: 0, inside: false };
@@ -321,7 +305,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     const pitch = Math.max(0.015, look.pitch - lean.y * lerp(0.07, 0.03, hero));
     camera.position.set(look.at.x + look.dist * Math.sin(yaw) * Math.cos(pitch), look.at.y + look.dist * Math.sin(pitch), look.at.z + look.dist * Math.cos(yaw) * Math.cos(pitch));
     camera.near = Math.max(8, look.dist * 0.06);
-    shaded.find.material.uniforms.radius.value = clamp(look.dist * 0.018, 5, 46);
+    finish.find.material.uniforms.radius.value = clamp(look.dist * 0.018, 5, 46);
     camera.lookAt(look.at);
     if (look.shift || look.up) camera.setViewOffset(w, h, -look.shift * w, look.up * h, w, h);
     else camera.clearViewOffset();
@@ -402,17 +386,15 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     const change = Math.abs(colour.r - seen.r) + Math.abs(colour.g - seen.g) + Math.abs(colour.b - seen.b) + Math.abs(warm - seen.w);
     if (change > 0.05 || (change > 0.002 && dt === 0)) { Object.assign(seen, { r: colour.r, g: colour.g, b: colour.b, w: warm }); scene.environment = still.reflect(); }
     const open = lerp(OPEN[a.id], OPEN[b.id], f);
-    grade.quad.material.uniforms.exposure.value = open;
-    const lens = focus.quad.material.uniforms;
-    lens.near.value = camera.near;
-    lens.far.value = camera.far;
+    finish.look.exposure.value = open;
+    const { lens } = finish;
     // Koganeee can hover anywhere in front of the wall, and a badge in the hand is far closer than its board.
     const k = near === 'koganeee' && M.koganeee ? camera.position.distanceTo(M.koganeee.g.position) : near === 'bawlie' && M.bawlie ? lerp(look.dist, camera.position.distanceTo(tmp.copy(M.bawlie.at).add(M.bawlie.g.position)), 0.7) : look.dist;
     lens.focus.value = inHand ? lerp(look.dist, camera.position.distanceTo(inHand.m.position), smooth(grab.t)) : k;
-    lens.lens.value = clamp(900 / lens.focus.value, 0.25, 1.7) * (inHand ? 0.7 : near === 'ar-debugger' ? 0.45 : 1);
-    // Slower machines redraw the shadows every second or third frame.
-    if (!dt || tier === 3 || frame % (tier ? 2 : 3) === 0) renderer.shadowMap.needsUpdate = true;
-    composer.render(dt);
+    lens.open.value = clamp(900 / lens.focus.value, 0.25, 1.7) * (inHand ? 0.7 : near === 'ar-debugger' ? 0.45 : 1);
+    // Shadows are soft and their owners slow, so every second or third frame is enough.
+    if (!dt || frame % (speed.tier ? 2 : 3) === 0) renderer.shadowMap.needsUpdate = true;
+    finish.render(dt);
   };
 
   // Input. The page still scrolls: only a held badge captures drags.
@@ -457,29 +439,20 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     if (d && inHand.id === 'htn') { e.preventDefault(); wearing.steer(d); }
   });
 
-  // Watch the frame rate: give up effects before smoothness, and add them when there is room. One failed try is remembered.
-  let sum = 0;
-  let count = 0;
   let prev = 0;
   let raf = 0;
-  let settled = false; // everything has arrived, so slow frames are the machine's own
-  let pinned = false;
-  const judge = (ms) => {
-    if (!settled || pinned || ms > 250) return;
-    sum += ms;
-    if (++count < 60) return;
-    const mean = sum / count;
-    sum = count = 0;
-    if (mean > 23 && tier > 0) { cap = --tier; remembered.set(cap); size(); } else if (mean < 18.5 && tier < cap) { tier++; size(); }
-  };
   const tick = (now) => {
     if (!running) return;
     raf = requestAnimationFrame(tick);
+    alive = now;
+    if (!speed.due(now)) return;
     const ms = Math.max(0, now - prev); // the first frame can be stamped earlier than start()
     prev = now;
-    judge(ms);
+    speed.begin(ms);
     render(Math.min(ms / 1000, 0.05));
+    speed.end();
   };
+  let alive = 0;
 
   const stage = {
     /** True once the last picture has arrived. */
@@ -488,8 +461,9 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     get near() { return near; },
     get held() { return inHand?.id ?? null; },
     get flipped() { return grab.flipped; },
-    get tier() { return tier; },
-    setTier(v) { tier = v; pinned = true; size(); },
+    get tier() { return speed.tier; },
+    speed, finish, marks,
+    setTier(v) { speed.pin(v); },
     takeApart(v = !M.koganeee?.apart) { choice = v; if (reduced.matches) { stay = 9; render(0); } },
     /** Another role's page has the same projects in a different order. */
     setStops(list) { stops = list; listShots(); poses = stops.map((x) => pose(x.id)); },
@@ -500,11 +474,11 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     setLamp(v) { lightsOn = v; },
     pointer, render,
     /** Safe to call again: if the browser dropped our frames while the page was hidden, this picks them up. */
-    start() { const t = performance.now(); if (running && t - prev < 600) return; cancelAnimationFrame(raf); running = true; prev = t; raf = requestAnimationFrame(tick); },
+    start() { const t = performance.now(); if (running && t - alive < 600) return; cancelAnimationFrame(raf); running = true; alive = prev = t; raf = requestAnimationFrame(tick); },
     stop() { running = false; cancelAnimationFrame(raf); },
   };
   /** Compiles what is new in the background, for the picture it will be drawn into, so that no frame has to wait for it. */
-  const warmUp = (what, target = shaded.color) => {
+  const warmUp = (what, target = finish.color) => {
     const was = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
     const done = what.isMaterial ? renderer.compileAsync(new THREE.Mesh(plate, what), camera) : renderer.compileAsync(what, camera, scene);
@@ -513,30 +487,37 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   };
   const plate = new THREE.PlaneGeometry(2, 2);
   const nextFrame = () => new Promise((r) => { setTimeout(r); });
-  /** Adds a project to the room as soon as it is there. */
+  /** Adds a project to the room as soon as it is there. Only building it has to wait its turn: the shaders of all are prepared at once. */
+  const adding = [];
+  const add = (id, group, then) => {
+    adding.push(warmUp(group).then(() => { scene.add(group); then(); if (shown && !running) render(0); }).catch((err) => console.error(`Could not add ${id}`, err)));
+    return nextFrame();
+  };
   const bring = async (id, make) => {
     try {
       const m = await make();
       touch(fuse(m.g), PRINTED.includes(id), ON_FLOOR.includes(id));
-      await warmUp(m.g);
-      M[id] = m;
-      scene.add(m.g);
-      if (id === 'koganeee') names = callouts(host, { get size() { return { w, h }; }, project(v) { const p = v.project(camera); return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h }; } }, m.labels, () => (w > 900 ? [0.425, 0.975] : [0.02, 0.98]));
-      if (shown && !running) render(0);
+      await add(id, m.g, () => {
+        M[id] = m;
+        if (id === 'koganeee') names = callouts(host, { get size() { return { w, h }; }, project(v) { const p = v.project(camera); return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h }; } }, m.labels, () => (w > 900 ? [0.425, 0.975] : [0.02, 0.98]));
+      });
     } catch (err) { console.error(`Could not set up ${id}`, err); }
-    await nextFrame();
   };
 
   host.append(canvas);
   new ResizeObserver(fit).observe(host);
   fit();
+  // While the files are on their way, the graphics card prepares the shaders that most of the room will use.
   scene.environment = still.reflect();
-  const { find, mix } = shaded;
-  await Promise.all([
-    warmUp(scene), warmUp(find.material, shaded.half), ...[mix.material, focus.quad.material, grade.quad.material, bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial].map((m) => warmUp(m, composer.renderTarget1)), warmUp(edges.material, null), warmUp(grade.quad.material, null),
-    bring('dum-e', () => arm), bring('koganeee', () => kog),
-  ]);
+  const samples = new THREE.Group();
+  for (const m of [...still.kinds(), ...[false, true].map((vertexColors) => { const x = new THREE.MeshStandardMaterial({ vertexColors }); x.userData.fused = vertexColors; return x; })]) samples.add(new THREE.Mesh(plate, m));
+  touch(samples);
+  const early = [warmUp(samples), warmUp(scene), ...finish.passes.map(([m, to]) => warmUp(m, to))];
+  mark('started');
+  const room = still.ready.then((model) => { mark('room'); scene.add(model); scene.environment = still.reflect(); return warmUp(model); });
   const rest = (async () => {
+    await bring('dum-e', () => arm);
+    await bring('koganeee', () => kog);
     await bring('maglev', () => make.maglev(V(40, 0, 190)));
     await bring('fpga-fluid', () => make.fluid(V(300, 0, 335), matrixGlow));
     await bring('ar-debugger', () => make.debuggerBench(V(505, 0, 330), V(340, 0, 60)));
@@ -544,22 +525,28 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     await bring('flight-controller', () => make.controller(V(-240, 0, 300)));
     await bring('boxing-sim', () => make.boxing(V(830, 104, 250)));
     const worn = make.badges(badgeBoard);
-    await warmUp(fuse(badgeBoard));
-    await Promise.all(worn.ready);
-    scene.add(badgeBoard);
-    wearing = worn;
+    await add('badges', touch(fuse(badgeBoard)), () => { wearing = worn; });
+    adding.push(Promise.all(worn.ready));
     await bring('sumobot', () => make.sumo());
     await bring('bawlie', async () => { const m = await make.bawlie(); m.g.position.set(SAND.x, FLOOR + SAND.fill, SAND.z); return m; });
+    mark('built');
+    await Promise.all(adding);
   })();
+  await Promise.all([room, ...early]);
+  mark('shaders');
   // The still picture gives way when the bench is complete, or after a moment at most: the last things can join a running room.
-  await Promise.race([rest, new Promise((r) => { setTimeout(r, 1500); })]);
+  await Promise.race([rest, new Promise((r) => { setTimeout(r, 1200); })]);
   shown = true;
   render(0);
+  mark('shown');
   onReady?.(stage);
   await rest;
-  settled = true;
+  mark('complete');
+  speed.watch();
   pics = await Promise.all([...area.querySelectorAll('[data-shot]')].map((el) => picture(el.dataset.shot).ready.catch(() => null)));
-  await still.refine(coarse ? '' : 'fine');
+  await sharpen(renderer);
+  await still.refine(speed.tier > 1 && !coarse ? 'fine' : '');
+  mark('fine');
   stage.complete = true;
   if (!running) render(0);
   return stage;

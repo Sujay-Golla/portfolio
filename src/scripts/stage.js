@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
+import { beat } from './beat.js';
 import { bytes } from './files.js';
 import { picture } from './pictures.js';
 import { asset, clamp, damp, deg, lerp, rad, reduced, smooth } from './math.js';
@@ -39,7 +40,7 @@ export const metal = (color, roughness = 0.35) => new THREE.MeshStandardMaterial
 
 /** The top of the flight controller as it was made: copper, solder mask, pads and lettering drawn from its Gerber files. */
 export async function boardFace() {
-  const [map, m] = await Promise.all([picture('pcb/top.webp').ready, picture('pcb/top-m.webp', { srgb: false }).ready]);
+  const [map, m] = await Promise.all(['top', 'top-m'].map((n) => picture(`pcb/small/${n}.webp`, { srgb: n === 'top', later: `pcb/${n}.webp` }).ready));
   const face = new THREE.Mesh(new THREE.PlaneGeometry(66.05, 71.05).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map, roughnessMap: m, metalnessMap: m, metalness: 1, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   face.position.y = 1.63;
   face.receiveShadow = true;
@@ -167,7 +168,7 @@ export function createStage(host, opts) {
     const r = host.getBoundingClientRect();
     w = Math.max(1, Math.round(r.width));
     h = Math.max(1, Math.round(r.height));
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt((matchMedia('(pointer: coarse)').matches ? 1.8e6 : 3.7e6) / (w * h))));
     renderer.setSize(w, h, false);
     // On a cover the canvas runs on behind the text at the bottom. Compose for the part above it.
     const foot = host.parentElement?.classList.contains('cover-in') ? host.parentElement.querySelector('.cover-foot') : null;
@@ -186,6 +187,8 @@ export function createStage(host, opts) {
   let running = false;
   let raf = 0;
   let prev = 0;
+  let alive = 0;
+  const rhythm = beat();
   let time = 0;
 
   const place = (dt) => {
@@ -224,13 +227,15 @@ export function createStage(host, opts) {
       renderer.render(scene, camera);
     },
     start() {
-      if (running && performance.now() - prev < 600) return; // otherwise the browser dropped our frames
+      if (running && performance.now() - alive < 600) return; // otherwise the browser dropped our frames
       cancelAnimationFrame(raf);
       running = true;
-      prev = performance.now();
+      prev = alive = performance.now();
       const tick = (now) => {
         if (!running) return;
         raf = requestAnimationFrame(tick);
+        alive = now;
+        if (!rhythm.due(now)) return;
         stage.render(Math.max(0, Math.min((now - prev) / 1000, 0.05)));
         prev = now;
       };

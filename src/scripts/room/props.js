@@ -46,9 +46,8 @@ export function board(w, h = 560) {
 }
 export const knob = (x, y) => { const g = new THREE.Group(); g.add(rod(4.5, 26, white, 0, 0, 13, 'z'), rod(11, 6, white, 0, 0, 28, 'z')); g.position.set(x, y, 0); return g; };
 
-/** A cut-out's picture. These have a larger one, for when you hold them up close. */
-export const photo = (name) => `room/${quality.fine && ['htn', 'opensauce', 'opensauce-back', 'lanyards'].includes(name) ? 'fine/' : ''}${name}.webp`;
-const picture = (name) => load(photo(name));
+/** A cut-out's picture. Some have a larger one, for when you hold them up close. */
+export const photo = (name) => load(`room/${name}.webp`, { later: quality.fine && ['htn', 'opensauce', 'opensauce-back', 'lanyards'].includes(name) ? `room/fine/${name}.webp` : undefined });
 /** Something cut out of a photo of the real pegboard, given its true size and some thickness.
  *  `bevel` rounds the edges, `back` names a picture for the other side, drawn as if seen through the front. */
 export function cutout(name, depth, { rough = 0.5, metalness = 0, bevel = 0, back } = {}) {
@@ -61,7 +60,7 @@ export function cutout(name, depth, { rough = 0.5, metalness = 0, bevel = 0, bac
   const pos = geo.attributes.position;
   const uv = geo.attributes.uv;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / (c.w * c.px) + 0.5, pos.getY(i) / (c.h * c.px) + 0.5);
-  const front = new THREE.MeshStandardMaterial({ map: picture(name), roughness: rough, metalness });
+  const front = new THREE.MeshStandardMaterial({ map: photo(name), roughness: rough, metalness });
   front.name = `cut:${name}`;
   const m = mesh(geo, front);
   if (back) {
@@ -71,7 +70,7 @@ export function cutout(name, depth, { rough = 0.5, metalness = 0, bevel = 0, bac
     geo.addGroup(0, lids.count / 2, 1);
     geo.addGroup(lids.count / 2, lids.count / 2, 0);
     geo.addGroup(sides.start, sides.count, 0);
-    m.material = [front, new THREE.MeshStandardMaterial({ map: picture(back), roughness: rough, metalness })];
+    m.material = [front, new THREE.MeshStandardMaterial({ map: photo(back), roughness: rough, metalness })];
   }
   /** Pixel in the photo crop to millimetres on the cutout. */
   m.userData.at = (x, y, z = depth) => new THREE.Vector3((x - c.w / 2) * c.px, (c.h / 2 - y) * c.px, z);

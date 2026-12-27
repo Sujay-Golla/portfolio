@@ -8,6 +8,7 @@ const root = document.querySelector('[data-room]');
 const host = root?.querySelector('[data-gl]');
 
 if (root && host && !simple) {
+  const code = import('./index.js'); // before the bulk of the files, or it would wait in line behind them
   ahead(FIRST);
   ahead(SOON, 'low');
   let els;
@@ -42,7 +43,7 @@ if (root && host && !simple) {
   };
 
   let stage;
-  import('./index.js').then(({ default: room }) => room(host, {
+  code.then(({ default: room }) => room(host, {
     stops: read(),
     onReady: connect,
     onApart(v) { const b = root.querySelector('[data-apart]'); if (b) b.textContent = v ? 'Put it back together' : 'Take it apart'; },
@@ -88,6 +89,13 @@ if (root && host && !simple) {
     document.addEventListener('visibilitychange', wake);
     setInterval(wake, 500);
     wake();
+
+    // Shift+P: how fast this machine draws the room, and where the time goes
+    let hide = null;
+    addEventListener('keydown', async (e) => {
+      if (e.key !== 'P' || !e.shiftKey || e.ctrlKey || e.metaKey) return;
+      if (hide) { hide(); hide = null; } else { const { stats } = await import('./stats.js'); hide ??= stats(s); }
+    });
 
     root.addEventListener('click', (e) => {
       const b = e.target.closest('button');

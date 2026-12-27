@@ -102,3 +102,6 @@ html.simple :is(.in-3d, .stop:not(.hero), .gl, .shade, .lights, .tip, .inspect),
 @media (min-width: 901px) { .masthead.home .name { visibility: hidden; } }
 @media (max-width: 900px) { .stop[data-stop='screen'] > .wrap { background: linear-gradient(rgb(6 7 10 / 0) 40%, rgb(6 7 10 / 0.88) 52%); } }
 @media (min-width: 901px) { .stop.hero > .wrap { flex-wrap: nowrap; } .intro { flex: 0 1 46em; } .switch { flex-wrap: nowrap; } }
+
+/* The numbers behind the picture (Shift+P) */
+.numbers { position: fixed; right: 16px; bottom: 16px; z-index: 50; margin: 0; padding: 14px 16px; font: 12px/1.6 ui-monospace, Consolas, monospace; color: #e9e7e0; background: rgb(8 9 11 / 0.88); border-radius: 6px; pointer-events: none; }

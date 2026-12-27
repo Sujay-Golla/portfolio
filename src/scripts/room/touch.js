@@ -27,4 +27,5 @@ export function touch(root, printed, floor) {
     const m = o.material;
     if (o.isMesh && m.isMeshStandardMaterial && !m.map && !m.transparent && !Object.hasOwn(m, 'onBeforeCompile')) { Object.assign(m.userData, { printed, floor }); detail(m); }
   });
+  return root;
 }

@@ -1,4 +1,5 @@
 import { boardFace, createStage, loadParts, plastic, metal, asset, damp, lerp, smooth, controls } from '../stage.js';
+import { sharpen } from '../pictures.js';
 
 const C = [154.5, -84.5]; // board centre in KiCad coordinates
 const LAYERS = [
@@ -54,6 +55,7 @@ export default async function fc(host, { view = 'page' } = {}) {
     return { g, i };
   }));
   const face = await boardFace();
+  sharpen(stage.renderer);
   solid.add(face);
   face.position.set(C[0], 1.63, -C[1]);
   silkMap.anisotropy = 8;
