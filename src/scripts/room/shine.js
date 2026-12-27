@@ -28,16 +28,25 @@ if (from > 0 && to > 0) chunk.shadowmap_pars_fragment = `${pars.slice(0, from)}s
 	}
 #endif`;
 
+// Reading a picture is the slow part on a weak card, and so is a program too long for it to work on many pixels at once. There
+// the table of how much a surface mirrors becomes a formula (Karis 2014).
 only('lights_physical_fragment', `
-	vec3 bend = max( abs( dFdx( nonPerturbedNormal ) ), abs( dFdy( nonPerturbedNormal ) ) );
-	float rough = min( max( roughnessFactor, 0.045 ) + max( max( bend.x, bend.y ), bend.z ), 1.0 );
 	vec3 matte = diffuseColor.rgb * ( 1.0 - metalnessFactor );
 	vec3 mirror = mix( vec3( 0.04 ), diffuseColor.rgb, metalnessFactor );
 	vec3 toEye = normalize( vViewPosition );
 	float facing = saturate( dot( normal, toEye ) );
+	// Small rounded edges turn too fast for one pixel to show, so they count as rougher. Otherwise they sparkle.
+	vec3 bend = max( abs( dFdx( nonPerturbedNormal ) ), abs( dFdy( nonPerturbedNormal ) ) );
+	float rough = min( max( roughnessFactor, 0.045 ) + max( max( bend.x, bend.y ), bend.z ), 1.0 );
+#ifdef LEAN
+	vec4 fit = rough * vec4( - 1.0, - 0.0275, - 0.572, 0.022 ) + vec4( 1.0, 0.0425, 1.04, - 0.04 );
+	vec2 dfg = vec2( - 1.04, 1.04 ) * ( min( fit.x * fit.x, exp2( - 9.28 * facing ) ) * fit.x + fit.y ) + fit.zw;
+#else
 	vec2 dfg = textureLod( dfgLUT, vec2( rough, facing ), 0.0 ).rg;
+#endif
 	float whole = dfg.x + dfg.y;
-	float a2 = pow4( rough );`);
+	float a2 = pow4( rough );
+	vec3 back = reflect( - toEye, normal );`);
 
 // `way` says how much of each lamp gets here, for the baked surfaces. Something ON_FLOOR is in the shade of the table.
 const spot = (i) => `
@@ -47,11 +56,15 @@ const spot = (i) => `
 			to *= inversesqrt( d2 );
 			float cone = smoothstep( spotLights[ ${i} ].coneCos, spotLights[ ${i} ].penumbraCos, dot( to, spotLights[ ${i} ].direction ) );
 			#ifdef USE_SHADOWMAP
+				#if defined( LEAN ) && defined( BAKED )
+					way[ ${i} ] = covered( tCover${i}, vSpotLightCoord[ ${i} ] );
+				#else
 				if ( receiveShadow && cone > 0.0 ) way[ ${i} ] =
 				#ifdef LEAN
 					lean( spotShadowMap[ ${i} ], spotLightShadows[ ${i} ], vSpotLightCoord[ ${i} ], turn );
 				#else
 					getShadow( spotShadowMap[ ${i} ], spotLightShadows[ ${i} ].shadowMapSize, spotLightShadows[ ${i} ].shadowIntensity, spotLightShadows[ ${i} ].shadowBias, spotLightShadows[ ${i} ].shadowRadius, vSpotLightCoord[ ${i} ] );
+				#endif
 				#endif
 			#endif
 			LIT( to, spotLights[ ${i} ].color * ( cone * way[ ${i} ] / d2 ) )
@@ -69,16 +82,16 @@ only('lights_fragment_begin', `
 		#else
 			#define SCATTER( power ) glow += power * ( 0.96 - 0.96 * f );
 		#endif
+		// GGX, worked out from the angles alone: v is how far the lamp and the eye are apart.
 		#define LIT( to, light ) { \\
-			float nl = saturate( dot( normal, to ) ); \\
-			vec3 h = normalize( to + toEye ); \\
-			float nh = saturate( dot( normal, h ) ), f = 1.0 - saturate( dot( toEye, h ) ), d = nh * nh * ( a2 - 1.0 ) + 1.0; \\
+			float nl = saturate( dot( normal, to ) ), v = 2.0 + 2.0 * dot( to, toEye ), nh = nl + facing; \\
+			float d = min( nh * nh / max( v, 0.0001 ), 1.0 ) * ( a2 - 1.0 ) + 1.0, f = 1.0 - 0.5 * sqrt( max( v, 0.0 ) ); \\
 			f = f * f * f * f * f; \\
 			vec3 power = ( light ) * nl; \\
 			glint += power * ( mirror + ( 1.0 - mirror ) * f ) / max( mix( 2.0 * nl * facing, nl + facing, a ) * d * d, 0.000001 ); \\
 			SCATTER( power ) }
 		#if NUM_SPOT_LIGHTS > 1
-			#ifdef LEAN
+			#if defined( LEAN ) && ! defined( BAKED )
 				float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;
 				vec2 turn = vec2( cos( phi ), sin( phi ) ) * 0.95;
 			#endif
@@ -106,7 +119,7 @@ only('lights_fragment_begin', `
 // What the room itself throws back: a soft light from all around, and a reflection.
 only('lights_fragment_maps', `
 	#ifdef USE_ENVMAP
-		vec3 back = normalize( mix( reflect( - toEye, normal ), normal, pow4( rough ) ) );
+		back = normalize( mix( back, normal, a2 ) );
 		float mip = roughnessToMip( rough );
 		#ifdef LEAN
 			mip = floor( mip + 0.5 ); // one size of the picture instead of two mixed

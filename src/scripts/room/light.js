@@ -1,6 +1,7 @@
 // The room's light was worked out ahead of time by a path tracer (tools/room), in three parts: the desk lamp,
 // everything that is always on, and the coloured strips. This mixes the three, so lamp and strips can still change.
 import * as THREE from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { bytes, json } from '../files.js';
@@ -8,6 +9,7 @@ import { blank, picture } from '../pictures.js';
 import { quality } from '../quality.js';
 import { GROUPS, LIGHT, SURFACE, SURFACES } from './first.js';
 import { photo } from './props.js';
+import { covered } from './cover.js';
 import './shine.js';
 
 /** The average of each roughness picture, for cards that go without the picture itself. */
@@ -15,7 +17,7 @@ const EVEN = { oak: 0.451, walnut: 0.585, plaster: 0.909, carpet: 0.629 };
 const nextFrame = () => new Promise((r) => { setTimeout(r, 30); });
 
 /** The still part of the room. `ready` brings it with small light maps and plain surfaces; `refine` then swaps in the rest. */
-export function bakedRoom(renderer) {
+export function bakedRoom(renderer, covers) {
   const load = (o, g, size) => picture(LIGHT(o, g, size), { srgb: false, sharp: 4 });
   const all = ['flat', 'solid', 'probe'].flatMap((o) => GROUPS.map((g) => [`${o}-${g}`, load(o, g, 'small')]));
   const light = Object.fromEntries(all.map(([k, t]) => [k, { value: t }]));
@@ -28,15 +30,39 @@ export function bakedRoom(renderer) {
 
   /** Fetches the sharper light, and the bumps in the wood, plaster and carpet, and hands them to the graphics card one at a time. */
   const refine = async (size, lean) => {
-    for (const set of ['solid', 'flat']) for (const g of GROUPS) {
-      const slot = light[`${set}-${g}`];
-      const t = await load(set, g, size).ready;
-      renderer.initTexture(t);
-      slot.value.dispose();
-      slot.value = t;
+    for (const set of ['solid', 'flat']) {
+      const [lamp, room, strip] = await Promise.all(GROUPS.map((g) => load(set, g, size).ready));
+      for (const t of [lamp, strip]) { renderer.initTexture(t); await nextFrame(); }
+      both(set, lamp, strip);
+      await nextFrame();
+      renderer.initTexture(room);
+      light[`${set}-room`].value.dispose();
+      light[`${set}-room`].value = room;
       await nextFrame();
     }
     if (!lean) await roughen();
+  };
+  // The strips' light has no colour of its own, so it travels in the alpha of the lamp's: one picture fewer to read for every pixel.
+  const join = new FullScreenQuad(new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending,
+    uniforms: { a: { value: null }, b: { value: null } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'varying vec2 vUv; uniform sampler2D a, b; void main() { gl_FragColor = vec4(texture2D(a, vUv).rgb, texture2D(b, vUv).r); }',
+  }));
+  const both = (set, lamp, strip) => {
+    const slot = light[`${set}-lamp`];
+    const { width, height } = lamp.image;
+    const to = new THREE.WebGLRenderTarget(width, height, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: lamp.anisotropy });
+    Object.assign(join.material.uniforms, { a: { value: lamp }, b: { value: strip } });
+    const was = renderer.getRenderTarget();
+    renderer.setRenderTarget(to);
+    join.render(renderer);
+    renderer.setRenderTarget(was);
+    slot.value.dispose();
+    slot.target?.dispose();
+    Object.assign(slot, { value: to.texture, target: to });
+    lamp.dispose();
+    strip.dispose();
   };
   let rough = false;
   /** The bumps. Weak cards go without. */
@@ -61,21 +87,22 @@ export function bakedRoom(renderer) {
     } else if (kind === 'cut' && name) { m.map = photo(name); m.color.set(0xffffff); }
     m.side = THREE.DoubleSide;
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uEven: { value: EVEN[name] ?? 1 }, uLamp: mix.lamp, uRoom: mix.room, uStrip: mix.strip, tLamp: light[`${set}-lamp`], tRoom: light[`${set}-room`], tStrip: light[`${set}-strip`], uScale: { value: new THREE.Vector3(...GROUPS.map((g) => scale[`${set}-${g}`])) } });
+      Object.assign(s.uniforms, { uEven: { value: EVEN[name] ?? 1 }, uLamp: mix.lamp, uRoom: mix.room, uStrip: mix.strip, tLamp: light[`${set}-lamp`], tRoom: light[`${set}-room`], tCover0: covers[0].texture, tCover1: covers[1].texture, uScale: { value: new THREE.Vector3(...GROUPS.map((g) => scale[`${set}-${g}`])) } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uv1;\nvarying vec2 vLight;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLight = vec2(uv1.x, 1.0 - uv1.y);');
       // The two lamps only add their glint here, and tell where something moving is in the way.
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D tLamp, tRoom, tStrip; uniform float uLamp, uRoom, uEven; uniform vec3 uStrip, uScale; varying vec2 vLight;\n// The light was stored to the power 1 / 2.4. This undoes it to within 0.4 %, in half the time of pow().\nvec3 stored(sampler2D t, float k) { vec3 c = texture2D(t, vLight).rgb; return c * c * (0.0629 + 1.1106 * sqrt(c) - 0.1773 * c) * k; }')
+        .replace('#include <common>', `#include <common>\nuniform sampler2D tLamp, tRoom; uniform float uLamp, uRoom, uEven; uniform vec3 uStrip, uScale; varying vec2 vLight;\n// The light was stored to the power 1 / 2.4. This undoes it to within 0.4 %, in half the time of pow().\nvec4 stored(sampler2D t) { vec4 c = texture2D(t, vLight); return c * c * (0.0629 + 1.1106 * sqrt(c) - 0.1773 * c); }\n#ifdef LEAN\nuniform sampler2D tCover0, tCover1;\n${covered}\n#endif`)
         .replace('#include <roughnessmap_fragment>', m.vertexColors ? 'float roughnessFactor = vColor.a;' : '#ifdef LEAN\nfloat roughnessFactor = roughness * uEven;\n#else\n#include <roughnessmap_fragment>\n#endif')
         .replace('#include <normal_fragment_maps>', '#ifndef LEAN\n#include <normal_fragment_maps>\n#endif')
         .replace('#include <lights_physical_fragment>', '#define BAKED\n#include <lights_physical_fragment>')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-          vec3 baked = stored(tLamp, uScale.x) * uLamp * mix(0.12, 1.0, way[1]) + stored(tRoom, uScale.y) * uRoom * mix(0.45, 1.0, way[0]) + stored(tStrip, uScale.z).r * uStrip;
+          vec4 warm = stored(tLamp); // the strips are in its alpha: see both()
+          vec3 baked = warm.rgb * (uScale.x * uLamp * mix(0.12, 1.0, way[1])) + stored(tRoom).rgb * (uScale.y * uRoom * mix(0.45, 1.0, way[0])) + warm.a * uScale.z * uStrip;
           reflectedLight.indirectDiffuse = baked * matte;
           float seen = clamp(dot(baked, vec3(0.3, 0.6, 0.1)) * 3.2, 0.0, 1.0);
           reflectedLight.indirectSpecular *= seen;`);
     };
-    m.customProgramCacheKey = () => `baked-${set}`;
+    m.customProgramCacheKey = () => 'baked';
     return m;
   };
 
@@ -86,6 +113,7 @@ export function bakedRoom(renderer) {
       ...all.map(([, t]) => t.ready), ...Object.values(base).map((t) => t.ready),
     ]);
     Object.assign(scale, levels);
+    for (const set of ['flat', 'solid']) both(set, light[`${set}-lamp`].value, light[`${set}-strip`].value);
     model.scale.setScalar(1000);
     const own = new Map();
     model.traverse((o) => {

@@ -3,6 +3,7 @@ import { callouts, clamp, damp, lerp, reduced, smooth } from '../stage.js';
 import { bins, monitorScreen, printer } from './props.js';
 import { bakedRoom } from './light.js';
 import { fuse } from './fuse.js';
+import { cover } from './cover.js';
 import { effort } from './shine.js';
 import { touch } from './touch.js';
 import { blank, picture, sharpen } from '../pictures.js';
@@ -80,13 +81,15 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     coarse,
     async change() {
       if (busy) return;
-      while (shown && effort(scene, QUALITY[speed.tier].lean)) { busy = true; await warmUp(scene); busy = false; }
-      if (stage.complete && !QUALITY[speed.tier].lean) still.roughen();
+      while (shown && effort(scene, quick())) { busy = true; await warmUp(scene); busy = false; }
+      if (stage.complete && !quick()) still.roughen();
       size();
       if (shown && !running) render(0);
     },
   });
-  quality.lean = QUALITY[speed.tier].lean;
+  /** Phones and tablets always get the quick kind of surface: it looks the same there, and is easier on the battery. */
+  const quick = () => coarse || QUALITY[speed.tier].lean;
+  quality.lean = quick();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x050506);
   const camera = new THREE.PerspectiveCamera(34, 1, 40, 9000);
@@ -94,7 +97,6 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   const nest = V(-150, 590, 150);
   const [arm, kog] = [make.arm(V(-660, -34, -160)), make.drone(nest)];
   for (const m of [arm, kog]) m.catch(() => {}); // reported below, when they are awaited
-  const still = bakedRoom(renderer);
 
   // The parts of the furniture that shine, move or are clear
   const p2s = printer();
@@ -124,6 +126,9 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   };
   const over = spot(0xffe2c0, 1, V(-150, 1660, 760), V(-100, 0, -20), 0.86, 0.6, coarse ? 1024 : 2048, 16);
   const deskLight = spot(0xffb070, 1, bulb.position.clone(), V(-860, 0, 120), 1.0, 0.7, 1024, 5);
+
+  const covers = [cover(renderer, over, 0.015), cover(renderer, deskLight, 0.0093)];
+  const still = bakedRoom(renderer, covers);
 
   // Every light is here from the start: adding one later would mean compiling every material again.
   const matrixGlow = new THREE.PointLight(0xff3320, 0, 420, 2);
@@ -411,7 +416,12 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     over.shadow.needsUpdate = !dt || turn === 0;
     deskLight.shadow.needsUpdate = !dt || turn === 1;
     renderer.shadowMap.needsUpdate = over.shadow.needsUpdate || deskLight.shadow.needsUpdate;
+    const fresh = [over, deskLight].map((l) => l.shadow.needsUpdate);
     finish.render(dt);
+    if (quick()) {
+      covers.forEach((c, i) => { if (fresh[i]) c.update(); });
+      if (!dt) finish.render(0); // a still picture can't wait for the next one to show them
+    }
   };
 
   // Input. The page still scrolls: only a held badge captures drags.
@@ -496,7 +506,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   };
   /** Compiles what is new in the background, for the picture it will be drawn into, so that no frame has to wait for it. */
   const warmUp = (what, target = finish.color) => {
-    if (what.isObject3D) effort(what, QUALITY[speed.tier].lean);
+    if (what.isObject3D) effort(what, quick());
     const was = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
     const done = what.isMaterial ? renderer.compileAsync(new THREE.Mesh(plate, what), camera) : renderer.compileAsync(what, camera, scene);
@@ -563,7 +573,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   speed.watch();
   pics = await Promise.all([...area.querySelectorAll('[data-shot]')].map((el) => picture(el.dataset.shot).ready.catch(() => null)));
   await sharpen(renderer);
-  await still.refine(speed.tier > 1 && !coarse ? 'fine' : '', QUALITY[speed.tier].lean);
+  await still.refine(speed.tier > 1 && !coarse ? 'fine' : '', quick());
   mark('fine');
   stage.complete = true;
   if (!running) render(0);
