@@ -50,7 +50,7 @@ The site icon is drawn by `tools/icon.py`. `favicon.ico` and `apple-touch-icon.p
 1. `boot.js` asks for the 3D code and starts the downloads listed in `first.js` beside it. `files.js` hands them over when they are asked for. The build zips every model (`astro.config.mjs`), and pictures with a `later` version start small.
 2. `index.js` has the graphics card prepare one of every kind of surface (`samples.js`) while the files are on their way, then `bring`s in the projects. A program takes a weak card a quarter of a second or more, so surfaces share them where they can. After adding a new kind, run `node tools/late.mjs`: it names whatever is prepared too late. `fuse.js` joins their small still parts into a few big ones, which cuts the number of drawing orders per frame. A part that moves by itself needs `userData.live = true`, or it will be joined to its neighbors and stop moving.
 3. Everything is compiled in the background for the picture it will be drawn into, and every light and texture slot exists from the start. Adding a light or a texture slot later makes the graphics card recompile every material, which is a visible stall.
-4. When the bench is running, the large pictures and light maps download together, and `sharpen` and `refine` swap them in. `slowly` in `pictures.js` hands each one to the graphics card in strips, because a large picture in one go holds up the page for 40 to 130 ms on a weak laptop.
+4. When the bench is running, the large pictures and light maps download together, and `sharpen` and `refine` swap them in. `slowly` in `pictures.js` hands each one to the graphics card in strips, each when the card is free, because a large picture in one go holds up the page for 40 to 130 ms on a weak laptop.
 
 ### How it stays fast
 
