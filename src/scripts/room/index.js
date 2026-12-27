@@ -190,7 +190,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
       over.shadow.needsUpdate = deskLight.shadow.needsUpdate = renderer.shadowMap.needsUpdate = true;
     }
     // Never more pixels than the screen has, and never more than the machine is good for.
-    const r = Math.min(devicePixelRatio, Math.max(0.6, Math.sqrt((q.pixels * 1e6) / (w * h))));
+    const r = Math.min(devicePixelRatio, Math.max(0.6, Math.sqrt((q.pixels * 1e6) / (w * h))) * speed.ease);
     renderer.setPixelRatio(r);
     renderer.setSize(w, h, false);
     finish.setSize(canvas.width, canvas.height);

@@ -1,9 +1,11 @@
 // Fits the room to the machine it runs on: picks one of four levels of detail, first by the name of the graphics card,
 // then by how long that card really takes.
 import { beat } from '../beat.js';
-import { clamp } from '../math.js';
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x)); // not from math.js, which needs a browser
 
 const TOP = 3;
+const EASIEST = 0.5;
 const memory = {
   get() { try { const v = localStorage.getItem('room-level'); return v === null ? null : +v; } catch { return null; } },
   set(v) { try { localStorage.setItem('room-level', v); } catch { /* private window */ } },
@@ -29,6 +31,7 @@ export function pace(renderer, { coarse, change }) {
   let tier = clamp(memory.get() ?? guess(name, coarse), 0, top);
   let best = top; // without a clock on the card, a level that was too much is not tried again
   let [pinned, watching] = [false, false];
+  let ease = 1; // below the lowest level, the picture gets smaller instead
 
   const rhythm = beat();
 
@@ -48,8 +51,11 @@ export function pace(renderer, { coarse, change }) {
   };
 
   const step = (v) => { tier = clamp(v, 0, top); load = null; memory.set(tier); change(); };
+  const less = () => { if (tier) step(tier - 1); else if (ease > EASIEST) { ease = Math.max(EASIEST, ease * 0.8); load = null; change(); } };
+  const more = () => { if (ease < 1) { ease = Math.min(1, ease / 0.8); load = null; change(); } else step(tier + 1); };
   let patience = 1;
   let calm = 0;
+  let [tried, blamed] = [null, false];
   const judge = (ms) => {
     if (!watching || pinned || ms > 250) return;
     if (rhythm.resting) { sum = n = 0; return; }
@@ -60,13 +66,22 @@ export function pace(renderer, { coarse, change }) {
     const { target } = rhythm;
     const late = mean > Math.max(target * 1.3, 21);
     if (clock && load !== null) {
-      if (load > target * 0.8 || (late && (load > target * 0.5 || mean > 36))) { if (tier) { patience *= 2; calm = 0; step(tier - 1); } } else if (!late && load < target * 0.32 && tier < top && ++calm >= patience) { calm = 0; step(tier + 1); }
-    } else if (late && tier) { best = tier - 1; step(best); } else if (!late && tier < best) step(tier + 1);
+      if (load > target * 0.8 || (late && (load > target * 0.5 || mean > 36))) { patience = Math.min(patience * 2, 64); calm = 0; less(); } else if (!late && load < target * (ease < 1 ? 0.45 : 0.32) && (tier < top || ease < 1) && ++calm >= patience) { calm = 0; more(); }
+    } else if (mean > 21) {
+      // No clock on the card, so try less. If that changes nothing, the screen itself is slow, as on a phone saving its battery.
+      if (blamed) return;
+      if (tried && mean > tried.mean * 0.93) { blamed = true; ease = tried.ease; step(tried.tier); return; }
+      if (tier || ease > EASIEST) tried = { mean, tier, ease };
+      best = Math.max(0, tier - 1);
+      less();
+    } else if (tier < best && ease === 1) step(tier + 1);
   };
 
   return {
     name,
     get tier() { return tier; },
+    /** How much of its usual width the picture has, from a half to 1. */
+    get ease() { return ease; },
     /** Milliseconds the graphics card spends on one picture, or null where the browser won't say. */
     get load() { return load; },
     get screen() { return 1000 / rhythm.gap; },
@@ -84,6 +99,6 @@ export function pace(renderer, { coarse, change }) {
     /** Everything has arrived, so slow pictures are the machine's own from here on. */
     watch() { watching = true; load = null; },
     /** Stay on one level, for testing. */
-    pin(v) { pinned = true; if (open) this.end(); tier = clamp(v, 0, TOP); change(); },
+    pin(v) { pinned = true; ease = 1; if (open) this.end(); tier = clamp(v, 0, TOP); change(); },
   };
 }

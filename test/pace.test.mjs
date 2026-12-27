@@ -26,3 +26,25 @@ test('after a minute untouched, half as many', () => {
   for (let i = 0; i < 60 * 70; i++) if (b.due(from + (i * 1000) / 60) && i >= 60 * 69) n++;
   assert.ok(Math.abs(n - 30) <= 2, `drew ${n}`);
 });
+
+// A made-up card that needs `cost(level, width)` milliseconds for a picture, and says nothing about it.
+const settle = async (cost) => {
+  const { pace } = await import('../src/scripts/room/pace.js');
+  const gl = { getExtension: () => null, getParameter: () => 'Some card' };
+  const p = pace({ getContext: () => gl }, { coarse: false, change() {} });
+  p.watch();
+  let t = performance.now();
+  for (let i = 0; i < 60 * 30; i++) { const ms = Math.max(1000 / 60, cost(p.tier, p.ease)); t += ms; p.due(t); p.begin(ms); }
+  return p;
+};
+
+test('a card that is too slow even for the lowest level gets a smaller picture, and no smaller than half', async () => {
+  const slow = await settle((level, width) => (level + 1) * 30 * width ** 2);
+  assert.equal(slow.tier, 0);
+  assert.ok(slow.ease < 0.9 && slow.ease >= 0.5, `width ${slow.ease}`);
+  // Slow however little there is to draw: that is the screen, not the card.
+  const screen = await settle(() => 1000 / 30);
+  assert.deepEqual([screen.tier, screen.ease], [1, 1]);
+  const quick = await settle(() => 5);
+  assert.deepEqual([quick.tier, quick.ease], [3, 1]);
+});

@@ -53,7 +53,7 @@ A new project appears in the list under the bench straight away. To put it on th
 ### How it stays fast
 
 - `beat.js` draws about 60 pictures a second on every screen. Without it, a 165 Hz or 240 Hz screen keeps the graphics card at full load for no visible gain. After a minute without input it draws half as many.
-- `pace.js` picks one of four levels: first by the name of the graphics card, then by how long the card takes for a picture, where the browser tells. `QUALITY` in `index.js` says what each level draws. The result is remembered in the browser.
+- `pace.js` picks one of four levels: first by the name of the graphics card, then by how long the card takes for a picture, where the browser tells. `QUALITY` in `index.js` says what each level draws. The result is remembered in the browser. If even the lowest level is too much, the picture gets up to half as wide and high; the text stays sharp, because it isn't part of the picture.
 - `finish.js` works out blur, glow and contact shadows at half size or less, and puts them together in one full-size pass.
 - `shine.js` replaces three.js's light and shadow code with a shorter version for exactly the lamps in this room. The two lowest levels also get `LEAN` surfaces, with no bumps and fewer shadow readings.
 - `cover.js` blurs what each lamp sees of the moving things, so that the room reads a soft shadow once instead of fourteen times. The lowest levels use it.
