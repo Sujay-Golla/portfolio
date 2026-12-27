@@ -561,7 +561,8 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   fit();
   // While the files are on their way, the graphics card prepares the shaders that most of the room will use.
   scene.environment = still.environment;
-  const early = [warmUp(samples(still.kinds())), warmUp(scene), ...[...finish.passes, ...[...still.passes, ...cover.passes].map((m) => [m])].map(([m, to]) => warmUp(m, to))];
+  // First the two small ones that the light maps have to pass through before anything else can happen.
+  const early = [...still.passes.map((m) => warmUp(m)), warmUp(samples(still.kinds())), warmUp(scene), ...[...finish.passes, ...cover.passes.map((m) => [m])].map(([m, to]) => warmUp(m, to))];
   mark('started');
   const room = still.ready.then((model) => { mark('room'); scene.add(model); still.reflect(); upload(model); return warmUp(model).then(() => handOver(model)); });
   const rest = (async () => {
