@@ -15,6 +15,20 @@ import { CLOCK, LEFT } from './layout.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
+/** The plastic of a print that isn't finished, up to where it is cut off. */
+export function freshPrint(cut) {
+  // Fine horizontal ridges, so it looks printed. Looking down into an unfinished print you see infill: a flat, darker colour
+  // on the inside stands in for it.
+  const m = new THREE.MeshStandardMaterial({ color: 0xf0641e, roughness: 0.42, clippingPlanes: [cut], clipShadows: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = (modelMatrix * vec4(position, 1.0)).y;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (!gl_FrontFacing) { diffuseColor.rgb = vec3(0.392, 0.051, 0.0044); roughnessFactor = 0.8; }')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat keep = 1.0 - smoothstep(0.35, 0.9, fwidth(vH) / 1.6);\nnormal = normalize(normal + vec3(0.0, sin(vH * 6.2832 / 1.6) * 0.22 * keep, 0.0));');
+  };
+  return m;
+}
+
 /** DUM-E printing a Benchy at 250%. The toolpath is cut from the real model, layer by layer. */
 export async function arm(at) {
   const g = new THREE.Group();
@@ -24,20 +38,14 @@ export async function arm(at) {
   const plate = V(at.x - 20, 6, at.z + 392);
   const orange = 0xf0641e;
   const cut = new THREE.Plane(V(0, -1, 0), 0);
-  // Fine horizontal ridges, so it looks printed.
-  const skin = new THREE.MeshStandardMaterial({ color: orange, roughness: 0.42, clippingPlanes: [cut], clipShadows: true });
-  skin.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = (modelMatrix * vec4(position, 1.0)).y;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat keep = 1.0 - smoothstep(0.35, 0.9, fwidth(vH) / 1.6);\nnormal = normalize(normal + vec3(0.0, sin(vH * 6.2832 / 1.6) * 0.22 * keep, 0.0));');
-  };
-  // Looking down into an unfinished print you see infill. Backfaces in a flat, darker colour stand in for it.
-  const inside = new THREE.MeshStandardMaterial({ color: 0xa8400e, roughness: 0.8, side: THREE.BackSide, clippingPlanes: [cut] });
+  const skin = freshPrint(cut);
   const hull = new THREE.Group();
   Object.values(boat).forEach((p) => p.traverse((o) => {
     if (!o.isMesh) return;
     const a = mesh(o.geometry, skin);
-    const b = new THREE.Mesh(o.geometry, inside);
-    for (const m of [a, b]) { o.updateWorldMatrix(true, false); m.applyMatrix4(o.matrixWorld); hull.add(m); }
+    o.updateWorldMatrix(true, false);
+    a.applyMatrix4(o.matrixWorld);
+    hull.add(a);
   }));
   hull.scale.setScalar(K);
   hull.position.copy(plate).sub(at);
@@ -524,7 +532,7 @@ export function debuggerBench(at, headsetAt) {
   // Cameras and sensors behind the visor, each a lens in a ring
   for (const [x, y, r] of [[-54, 60, 8.5], [54, 60, 8.5], [-54, 38, 6], [54, 38, 6], [0, 56, 5]]) {
     hs.add(rod(r + 1.6, 2, metal(0x3a3d42, 0.35), x, y, 33, 'z'), rod(r, 2.6, plastic(0x050608, 0.08), x, y, 33.2, 'z'));
-    const lens = mesh(new THREE.SphereGeometry(r * 1.5, 32, 12, 0, Math.PI * 2, 0, 0.62), new THREE.MeshPhysicalMaterial({ color: 0x0a1020, roughness: 0.05, clearcoat: 1, metalness: 0.2 }), x, y, 34.4 - r * 1.5 * Math.cos(0.62));
+    const lens = mesh(new THREE.SphereGeometry(r * 1.5, 32, 12, 0, Math.PI * 2, 0, 0.62), new THREE.MeshStandardMaterial({ color: 0x484a52, roughness: 0.05, metalness: 1 }), x, y, 34.4 - r * 1.5 * Math.cos(0.62));
     lens.rotation.x = Math.PI / 2;
     hs.add(lens);
   }

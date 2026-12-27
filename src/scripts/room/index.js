@@ -4,6 +4,7 @@ import { bins, monitorScreen, printer } from './props.js';
 import { bakedRoom } from './light.js';
 import { fuse } from './fuse.js';
 import { cover } from './cover.js';
+import { samples } from './samples.js';
 import { effort } from './shine.js';
 import { touch } from './touch.js';
 import { blank, picture, sharpen } from '../pictures.js';
@@ -403,7 +404,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     bar.material.color.copy(colour).multiplyScalar(9);
     // Reflections are only redrawn when the light has changed enough to notice.
     const change = Math.abs(colour.r - seen.r) + Math.abs(colour.g - seen.g) + Math.abs(colour.b - seen.b) + Math.abs(warm - seen.w);
-    if (change > 0.05 || (change > 0.002 && dt === 0)) { Object.assign(seen, { r: colour.r, g: colour.g, b: colour.b, w: warm }); scene.environment = still.reflect(); }
+    if (change > 0.05 || (change > 0.002 && dt === 0)) { Object.assign(seen, { r: colour.r, g: colour.g, b: colour.b, w: warm }); still.reflect(); }
     const open = lerp(OPEN[a.id], OPEN[b.id], f);
     finish.look.exposure.value = open;
     const { lens } = finish;
@@ -513,7 +514,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     renderer.setRenderTarget(was);
     return done.catch(() => {});
   };
-  const plate = new THREE.PlaneGeometry(2, 2);
+  const plate = new THREE.PlaneGeometry(2, 2).deleteAttribute('normal'); // as in every full-screen pass
   const nextFrame = () => new Promise((r) => { setTimeout(r); });
   /** Adds a project to the room as soon as it is there. Only building it has to wait its turn: the shaders of all are prepared at once. */
   const adding = [];
@@ -536,13 +537,10 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   new ResizeObserver(fit).observe(host);
   fit();
   // While the files are on their way, the graphics card prepares the shaders that most of the room will use.
-  scene.environment = still.reflect();
-  const samples = new THREE.Group();
-  for (const m of [...still.kinds(), ...[false, true].map((vertexColors) => { const x = new THREE.MeshStandardMaterial({ vertexColors }); x.userData.fused = vertexColors; return x; })]) samples.add(new THREE.Mesh(plate, m));
-  touch(samples);
-  const early = [warmUp(samples), warmUp(scene), ...finish.passes.map(([m, to]) => warmUp(m, to))];
+  scene.environment = still.environment;
+  const early = [warmUp(samples(still.kinds())), warmUp(scene), ...[...finish.passes, ...[...still.passes, ...cover.passes].map((m) => [m])].map(([m, to]) => warmUp(m, to))];
   mark('started');
-  const room = still.ready.then((model) => { mark('room'); scene.add(model); scene.environment = still.reflect(); return warmUp(model); });
+  const room = still.ready.then((model) => { mark('room'); scene.add(model); still.reflect(); return warmUp(model); });
   const rest = (async () => {
     await bring('dum-e', () => arm);
     await bring('koganeee', () => kog);

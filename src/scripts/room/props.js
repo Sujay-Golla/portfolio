@@ -182,7 +182,7 @@ export function printerBody() {
 export function printer() {
   const g = new THREE.Group();
   const dark = plastic(0x1b1c1f, 0.45);
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x8fa0ae, transparent: true, opacity: 0.13, roughness: 0.04, metalness: 0, envMapIntensity: 2.4 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x8fa0ae, transparent: true, opacity: 0.13, roughness: 0.04, metalness: 0, envMapIntensity: 2.4 });
   const door = new THREE.Mesh(new RoundedBoxGeometry(PW - 40, PH - 168, 4, 2, 2), glass);
   door.position.set(0, PH / 2 + 5, PD / 2 + 2);
   g.add(door);

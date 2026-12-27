@@ -65,6 +65,9 @@ export function cover(renderer, light, reach) {
   };
 }
 
+/** What it draws with, for compiling that ahead of time. */
+cover.passes = [gather.material, blur.material];
+
 /** `at` is the place in the lamp's view, its w the distance from the lamp. Things right under what is in the way start to shade at 12 mm. */
 export const covered = `float covered( const in sampler2D cover, const in vec4 at ) {
 	vec2 c = texture2D( cover, at.xy / at.w ).rg;

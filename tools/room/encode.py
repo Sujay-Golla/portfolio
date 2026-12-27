@@ -44,7 +44,7 @@ for o in ('flat', 'solid'):
         save(f'small/{o}-{g}', cv2.resize(a, (1024, 1024), interpolation=cv2.INTER_AREA), top, 82)  # for the first moment
         save(f'{o}-{g}', a if a.shape[0] <= 2048 else cv2.resize(a, (2048, 2048), interpolation=cv2.INTER_AREA), top, 95)
 for g in ('lamp', 'room', 'strip'):
-    a = np.load(f'/tmp/room/probe-{g}.npy')[..., :3]; save(f'probe-{g}', a, min(a.max(), 40), 92)
+    a = np.load(f'/tmp/room/probe-{g}.npy')[..., :3]; save(f'../../../tools/room/probe-{g}', a, min(a.max(), 40), 92); scale[f'probe-{g}'] = round(float(min(a.max(), 40)), 3)  # for cubes.mjs
 json.dump(scale, open(f'{OUT}/light.json', 'w'))
 # Matching strengths for the two real-time lights
 a = np.load('/tmp/room/flat-room.npy'); n = a.shape[0]

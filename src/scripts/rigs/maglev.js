@@ -19,13 +19,26 @@ function square(size, r, Kind = THREE.Shape) {
 const flat = (shape, depth, bevel = 0) => new THREE.ExtrudeGeometry(shape, { depth: depth - bevel * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 12 }).translate(0, 0, bevel).rotateX(-Math.PI / 2);
 
 /** Glass or clear acrylic: see-through face on, denser towards its edges, with a window reflected in it. */
-const clear = (color, face, edge, shine = 0.6) => {
+export const clear = (color, face, edge, shine = 0.6) => {
   const m = new THREE.MeshPhysicalMaterial({ color, transparent: true, opacity: 1, roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1, depthWrite: false });
   m.onBeforeCompile = (s) => {
     s.uniforms.see = { value: new THREE.Vector3(face, edge, shine) };
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 see;').replace('#include <opaque_fragment>', `float rim = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.2);\ndiffuseColor.a = mix(see.x, see.y, rim);\ndiffuseColor.a = max(diffuseColor.a, min(1.0, dot(totalSpecular, vec3(see.z))));\nvec3 away = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);\nvec2 pane = away.xz / max(away.y, 0.05) - vec2(-0.62, -1.3);\nvec2 inPane = smoothstep(vec2(0.3, 0.42), vec2(0.2, 0.3), abs(pane));\nfloat bright = inPane.x * inPane.y * smoothstep(0.012, 0.03, abs(pane.x)) * step(0.0, away.y) * 0.13;\noutgoingLight = mix(outgoingLight, vec3(0.36, 0.42, 0.5), bright / max(bright + diffuseColor.a, 0.001));\ndiffuseColor.a += bright;\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'clear';
+  return m;
+};
+
+/** Copper wire that glows red or blue with the current in it. */
+export const winding = (glow) => {
+  const m = new THREE.MeshStandardMaterial({ metalness: 0.62, roughness: 0.34 });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.glow = { value: glow };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float amps;\nvarying float vAmps;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAmps = amps;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAmps;\nuniform float glow;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat on = abs(vAmps);\ntotalEmissiveRadiance += (vAmps > 0.0 ? vec3(1.0, 0.035, 0.005) : vec3(0.004, 0.09, 1.0)) * on * on * glow;');
+  };
+  m.customProgramCacheKey = () => 'coil';
   return m;
 };
 
@@ -104,14 +117,7 @@ export async function buildMaglev({ glow = 1, near = true } = {}) {
     for (let i = 0; i <= top; i++) p.push(new THREE.Vector2(ro - 0.5 - (i / top) * (ro - ri - 0.5), ridge && i % 2 ? 0 : -0.26));
     return [...p, new THREE.Vector2(ri, -h)];
   };
-  const wire = new THREE.MeshStandardMaterial({ metalness: 0.62, roughness: 0.34 });
-  wire.onBeforeCompile = (s) => {
-    s.uniforms.glow = { value: glow };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float amps;\nvarying float vAmps;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAmps = amps;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAmps;\nuniform float glow;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat on = abs(vAmps);\ntotalEmissiveRadiance += (vAmps > 0.0 ? vec3(1.0, 0.035, 0.005) : vec3(0.004, 0.09, 1.0)) * on * on * glow;');
-  };
-  wire.customProgramCacheKey = () => 'coil';
+  const wire = winding(glow);
   const coils = new THREE.InstancedMesh(new THREE.LatheGeometry(section(24, 22, true), 48), wire, run.coils);
   const far = new THREE.InstancedMesh(new THREE.LatheGeometry(section(1, 1, false), 16), wire, run.coils);
   const amps = new THREE.InstancedBufferAttribute(new Float32Array(run.coils), 1);

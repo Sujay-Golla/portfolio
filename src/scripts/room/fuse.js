@@ -1,5 +1,5 @@
 // Joins the many small still pieces of a machine into a few big ones, so the graphics card gets tens of orders per frame
-// instead of a thousand. Colour and roughness move into the vertices. Anything marked `userData.live` moves by itself:
+// instead of a thousand. Colour and roughness move into the vertices, where touch.js reads them. Anything marked `userData.live` moves by itself:
 // it stays its own piece, and what hangs on it is joined to it.
 import * as THREE from 'three';
 
@@ -47,7 +47,7 @@ function join(list, home, paint) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  if (paint) g.setAttribute('color', new THREE.BufferAttribute(col, 4, true));
+  if (paint) g.setAttribute('paint', new THREE.BufferAttribute(col, 4, true));
   g.setIndex(new THREE.BufferAttribute(index, 1));
   return g;
 }
@@ -70,7 +70,7 @@ export function fuse(root) {
     if (list.length < 2) continue;
     const a = list[0];
     const basic = a.material.isMeshBasicMaterial;
-    const mat = basic ? a.material : new THREE.MeshStandardMaterial({ metalness: a.material.metalness, side: a.material.side, vertexColors: true });
+    const mat = basic ? a.material : new THREE.MeshStandardMaterial({ metalness: a.material.metalness, side: a.material.side });
     mat.userData.fused = !basic;
     const o = new THREE.Mesh(join(list, home, !basic), mat);
     Object.assign(o, { castShadow: a.castShadow, receiveShadow: a.receiveShadow, renderOrder: a.renderOrder });

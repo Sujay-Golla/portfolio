@@ -106,30 +106,9 @@ export async function sumo() {
 const PITS = [[-300, -170, 62, 15], [270, 165, 78, 18], [-90, 200, 40, 10], [330, -175, 48, 12], [-345, 150, 34, 9]];
 const STONES = [[-335, 40, 19], [345, 40, 24], [318, 74, 11], [20, -232, 15], [-160, -225, 9], [150, 235, 13], [-250, 232, 21]];
 
-/** A surface that remembers what rolled over it: a grid of heights, sent to the graphics card as a picture. */
-function sandbox(W, D, pits) {
-  const [nx, nz] = [280, 192];
-  const rand = rng(11);
-  const base = new Float32Array(nx * nz);
-  const wave = (x, z, f, s) => Math.sin(x * f + s) * Math.cos(z * f * 1.3 - s * 2.1);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = (i / (nx - 1) - 0.5) * W;
-    const z = (j / (nz - 1) - 0.5) * D;
-    let h = wave(x, z, 0.011, 1) * 5 + wave(x, z, 0.024, 4) * 2.6 + wave(z, x, 0.06, 2) * 0.8 + (rand() - 0.5) * 0.7;
-    for (const [px, pz, r, d] of pits) { const q = Math.hypot(x - px, z - pz) / r; h += q < 1 ? -d * (1 - q * q) + d * 0.32 * q ** 6 : d * 0.32 * Math.exp(-((q - 1) ** 2) * 14); }
-    const edge = Math.min(W / 2 - Math.abs(x), D / 2 - Math.abs(z));
-    base[j * nx + i] = h + 9 * Math.exp(-edge / 26);
-  }
-  const now = base.slice();
-  const half = new Uint16Array(nx * nz);
-  const tex = new THREE.DataTexture(half, nx, nz, THREE.RedFormat, THREE.HalfFloatType);
-  tex.magFilter = tex.minFilter = THREE.LinearFilter;
-  const put = (i) => { half[i] = THREE.DataUtils.toHalfFloat(now[i]); };
-  for (let i = 0; i < now.length; i++) put(i);
-  tex.needsUpdate = true;
-
+/** Sand whose shape comes from a picture of heights. */
+export function grit(tex, nx, nz, W, D) {
   const m = new THREE.MeshStandardMaterial({ color: 0x94714a, roughness: 0.96 });
-  m.userData.floor = true;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { tSand: { value: tex }, uCell: { value: new THREE.Vector2(1 / nx, 1 / nz) }, uSize: { value: new THREE.Vector2(W, D) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform sampler2D tSand; varying vec2 vS;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = vec2(uv.x, 1.0 - uv.y); transformed.y += texture2D(tSand, vS).r;');
@@ -156,10 +135,36 @@ function sandbox(W, D, pits) {
           slope += vec2(grainy(mm + vec2(0.5, 0.0)) - grainy(mm - vec2(0.5, 0.0)), grainy(mm + vec2(0.0, 0.5)) - grainy(mm - vec2(0.0, 0.5))) * 0.55 * close;
         #endif
         normal = normalize((viewMatrix * vec4(normalize(vec3(-slope.x, 1.0, -slope.y)), 0.0)).xyz);`)
-      .replace('#include <lights_fragment_begin>', offFloor())
-      .replace('#include <lights_fragment_end>', dimmer);
+      .replace('#include <lights_fragment_begin>', '#define DESK 0.0\n#include <lights_fragment_begin>')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= 0.62;\nreflectedLight.indirectSpecular *= 0.62;'); // and less light bounces in
   };
   m.customProgramCacheKey = () => 'sand';
+  return m;
+}
+
+/** A surface that remembers what rolled over it: a grid of heights, sent to the graphics card as a picture. */
+function sandbox(W, D, pits) {
+  const [nx, nz] = [280, 192];
+  const rand = rng(11);
+  const base = new Float32Array(nx * nz);
+  const wave = (x, z, f, s) => Math.sin(x * f + s) * Math.cos(z * f * 1.3 - s * 2.1);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = (i / (nx - 1) - 0.5) * W;
+    const z = (j / (nz - 1) - 0.5) * D;
+    let h = wave(x, z, 0.011, 1) * 5 + wave(x, z, 0.024, 4) * 2.6 + wave(z, x, 0.06, 2) * 0.8 + (rand() - 0.5) * 0.7;
+    for (const [px, pz, r, d] of pits) { const q = Math.hypot(x - px, z - pz) / r; h += q < 1 ? -d * (1 - q * q) + d * 0.32 * q ** 6 : d * 0.32 * Math.exp(-((q - 1) ** 2) * 14); }
+    const edge = Math.min(W / 2 - Math.abs(x), D / 2 - Math.abs(z));
+    base[j * nx + i] = h + 9 * Math.exp(-edge / 26);
+  }
+  const now = base.slice();
+  const half = new Uint16Array(nx * nz);
+  const tex = new THREE.DataTexture(half, nx, nz, THREE.RedFormat, THREE.HalfFloatType);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter;
+  const put = (i) => { half[i] = THREE.DataUtils.toHalfFloat(now[i]); };
+  for (let i = 0; i < now.length; i++) put(i);
+  tex.needsUpdate = true;
+
+  const m = grit(tex, nx, nz, W, D);
   const top = new THREE.Mesh(new THREE.PlaneGeometry(W, D, ...(quality.lean ? [120, 82] : [186, 128])).rotateX(-Math.PI / 2), m);
   top.receiveShadow = true;
   top.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.hypot(W, D) / 2 + 40); // the shader moves its points
@@ -193,13 +198,12 @@ function sandbox(W, D, pits) {
   };
 }
 
-/** The desk stands between the lamp and the floor, so nothing down here is lit by it, and less light bounces in. */
-export const offFloor = () => `#define ON_FLOOR\n${THREE.ShaderChunk.lights_fragment_begin.replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', 'getSpotLightInfo( spotLight, geometryPosition, directLight );\n\t\tif ( UNROLLED_LOOP_INDEX == 1 ) directLight.color *= 0.0;')}`;
-export const dimmer = '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= 0.62;\nreflectedLight.indirectSpecular *= 0.62;';
-
 const BALL = 78;
 // Wide loops that drift, so it isn't always the same track.
 const wander = (p) => [(SAND.w / 2 - 25 - BALL - 34) * Math.sin(p) * (0.86 + 0.14 * Math.sin(p * 0.37)), (SAND.d / 2 - 25 - BALL - 22) * Math.sin(p * 2 + 0.5 * Math.sin(p * 0.21)) * (0.8 + 0.2 * Math.cos(p * 0.29))];
+
+// Clear plastic is only its reflections: black, added on top of what is behind it.
+export const shell = () => new THREE.MeshPhysicalMaterial({ color: 0x0b0c0e, roughness: 0.07, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
 
 /** Bawlie: a clear ball with its drive hanging inside, wandering around a pit of sand. `path` gives the way it goes. */
 export function bawlie({ w = SAND.w - 50, d = SAND.d - 50, pits = PITS, stones = STONES, path = wander } = {}) {
@@ -223,8 +227,7 @@ export function bawlie({ w = SAND.w - 50, d = SAND.d - 50, pits = PITS, stones =
 
   const ball = new THREE.Group(); // turned to face where it is going: +x
   g.add(ball);
-  // Clear plastic is only its reflections: black, added on top of what is behind it.
-  const skin = new THREE.MeshPhysicalMaterial({ color: 0x0b0c0e, roughness: 0.07, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const skin = shell();
   const spin = new THREE.Group();
   const clear = new THREE.MeshStandardMaterial({ color: 0xdfe8ee, transparent: true, opacity: 0.34, roughness: 0.25, depthWrite: false });
   const cap = plastic(0x1f5fd6, 0.38);
@@ -241,13 +244,17 @@ export function bawlie({ w = SAND.w - 50, d = SAND.d - 50, pits = PITS, stones =
     ribs.setMatrixAt(i, new THREE.Matrix4().compose(V(), q, one));
   }
   spin.add(ribs);
+  // A cap is seen from both sides, through the ball. The inside is a turned-over copy, so it needs no program of its own.
+  const dome = new THREE.SphereGeometry(R + 1, 40, 12, 0, Math.PI * 2, 0, 0.44);
+  const lining = dome.clone();
+  lining.index.array.reverse();
+  lining.attributes.normal.array.forEach((v, i, all) => { all[i] = -v; });
   for (const s of [-1, 1]) {
-    const c = mesh(new THREE.SphereGeometry(R + 1, 40, 12, 0, Math.PI * 2, 0, 0.44), cap);
+    const c = new THREE.Group().add(mesh(dome, cap), mesh(lining, cap));
     c.rotation.x = (s * Math.PI) / 2;
     const lip = mesh(new THREE.TorusGeometry(Math.sin(0.44) * (R + 1), 1.6, 8, 48), cap, 0, 0, s * Math.cos(0.44) * (R + 1));
     spin.add(c, lip, rod(6, 5, plastic(0xe9e7e0, 0.5), 0, 0, s * (R - 1), 'z'));
   }
-  cap.side = THREE.DoubleSide;
   // Arms fixed to the shell, turned by the motor
   for (const s of [-1, 1]) spin.add(box(9, 118, 4, plastic(0xd8d6cf, 0.5), 0, 0, s * 44, 1.5));
 

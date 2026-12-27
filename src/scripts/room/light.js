@@ -7,7 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { bytes, json } from '../files.js';
 import { blank, picture } from '../pictures.js';
 import { quality } from '../quality.js';
-import { GROUPS, LIGHT, SURFACE, SURFACES } from './first.js';
+import { GROUPS, LIGHT, REFLECTIONS, SURFACE, SURFACES } from './first.js';
 import { photo } from './props.js';
 import { covered } from './cover.js';
 import './shine.js';
@@ -19,10 +19,13 @@ const nextFrame = () => new Promise((r) => { setTimeout(r, 30); });
 /** The still part of the room. `ready` brings it with small light maps and plain surfaces; `refine` then swaps in the rest. */
 export function bakedRoom(renderer, covers) {
   const load = (o, g, size) => picture(LIGHT(o, g, size), { srgb: false, sharp: 4 });
-  const all = ['flat', 'solid', 'probe'].flatMap((o) => GROUPS.map((g) => [`${o}-${g}`, load(o, g, 'small')]));
+  const cubes = picture(REFLECTIONS, { srgb: false, sharp: 1 });
+  cubes.generateMipmaps = false;
+  cubes.minFilter = THREE.LinearFilter;
+  const all = ['flat', 'solid'].flatMap((o) => GROUPS.map((g) => [`${o}-${g}`, load(o, g, 'small')]));
   const light = Object.fromEntries(all.map(([k, t]) => [k, { value: t }]));
   const base = Object.fromEntries(SURFACES.map((n) => [n, picture(SURFACE(n), { repeat: true, later: quality.fine && n !== 'carpet' ? `room/surface/${n}.webp` : undefined })]));
-  const scale = Object.fromEntries(all.map(([k]) => [k, 1]));
+  const scale = {};
   const mix = { lamp: { value: 1 }, room: { value: 1 }, strip: { value: new THREE.Color(1, 1, 1) } };
   const [level, even] = [blank(128, 128, 255), blank(255, 255, 255)];
   const relief = [];
@@ -110,7 +113,7 @@ export function bakedRoom(renderer, covers) {
     const [{ scene: model }, levels] = await Promise.all([
       bytes('models/room.glb').then((b) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b, '')),
       json('room/light/light.json'),
-      ...all.map(([, t]) => t.ready), ...Object.values(base).map((t) => t.ready),
+      cubes.ready, ...all.map(([, t]) => t.ready), ...Object.values(base).map((t) => t.ready),
     ]);
     Object.assign(scale, levels);
     for (const set of ['flat', 'solid']) both(set, light[`${set}-lamp`].value, light[`${set}-strip`].value);
@@ -139,27 +142,37 @@ export function bakedRoom(renderer, covers) {
     return dress(m, set);
   });
 
-  // Reflections and soft light for everything that moves: the same three parts, seen from above the table.
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, toneMapped: false,
-    uniforms: { a: light['probe-lamp'], b: light['probe-room'], c: light['probe-strip'], k: { value: new THREE.Vector3() }, uLamp: mix.lamp, uRoom: mix.room, uStrip: mix.strip },
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: 'varying vec2 vUv; uniform sampler2D a, b, c; uniform vec3 k, uStrip; uniform float uLamp, uRoom; vec3 g(sampler2D t, float s) { return pow(texture2D(t, vUv).rgb, vec3(2.4)) * s; } void main() { gl_FragColor = vec4(g(a, k.x) * uLamp + g(b, k.y) * uRoom + g(c, k.z).r * uStrip, 1.0); }',
+  // Reflections and soft light for everything that moves: the same three parts, seen from above the table, already blurred
+  // for every roughness (tools/room/cubes.mjs). Mixing them takes next to nothing, so a changing colour is no trouble.
+  const SIDE = 256;
+  const SIZES = 6;
+  const cube = new THREE.WebGLCubeRenderTarget(SIDE, { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: false, type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace, depthBuffer: false });
+  for (let k = 0; k < SIZES; k++) cube.texture.mipmaps.push({ width: SIDE >> k, height: SIDE >> k });
+  cube.texture.isPMREMTexture = true;
+  const blend = new FullScreenQuad(new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending,
+    uniforms: { t: { value: cubes }, at: { value: new THREE.Vector2() }, k: { value: new THREE.Vector3() }, uLamp: mix.lamp, uRoom: mix.room, uStrip: mix.strip },
+    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `uniform sampler2D t; uniform vec2 at; uniform vec3 k, uStrip; uniform float uLamp, uRoom;
+      vec3 part(int i) { return pow(texelFetch(t, ivec2(gl_FragCoord.xy + at) + ivec2(0, i * ${SIDE * 2 - (SIDE >> (SIZES - 1))}), 0).rgb, vec3(2.4)); }
+      void main() { gl_FragColor = vec4(part(0) * k.x * uLamp + part(1) * k.y * uRoom + part(2).r * k.z * uStrip, 1.0); }`,
   }));
-  const flat = new THREE.Scene().add(quad);
-  const eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const pano = new THREE.WebGLRenderTarget(512, 256, { type: THREE.HalfFloatType, depthBuffer: false });
-  pano.texture.mapping = THREE.EquirectangularReflectionMapping;
-  const pm = new THREE.PMREMGenerator(renderer);
-  let rt = null;
   const reflect = () => {
-    quad.material.uniforms.k.value.set(...GROUPS.map((g) => scale[`probe-${g}`]));
+    const u = blend.material.uniforms;
+    u.k.value.set(...GROUPS.map((g) => scale[`probe-${g}`]));
     const was = renderer.getRenderTarget();
-    renderer.setRenderTarget(pano);
-    renderer.render(flat, eye);
+    let row = 0;
+    for (let k = 0; k < SIZES; k++) {
+      const n = SIDE >> k;
+      cube.viewport.set(0, 0, n, n);
+      for (let side = 0; side < 6; side++) {
+        u.at.value.set(side * n, row);
+        renderer.setRenderTarget(cube, side, k);
+        blend.render(renderer);
+      }
+      row += n;
+    }
     renderer.setRenderTarget(was);
-    rt = pm.fromEquirectangular(pano.texture, rt);
-    return rt.texture;
   };
-  return { ready, mix, reflect, refine, roughen, kinds };
+  return { ready, mix, reflect, environment: cube.texture, passes: [join.material, blend.material], refine, roughen, kinds };
 }

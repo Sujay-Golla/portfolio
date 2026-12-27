@@ -29,7 +29,8 @@ node tools/room/slim.mjs /tmp/room/room.glb 0.12   # leaves out triangles nobody
 node tools/room/slim.mjs /tmp/room/occ.glb 0.4
 python3 tools/room/bake.py 3072 24    # light on every surface
 python3 tools/room/probe.py           # reflections
-python3 tools/room/encode.py          # saves both to public/room/light
+python3 tools/room/encode.py          # saves the light to public/room/light
+node tools/room/cubes.mjs             # works out the reflections for every roughness
 node tools/room/pack.mjs /tmp/room/baked.glb /tmp/room/packed.glb
 node tools/room/join.mjs /tmp/room/packed.glb public/models/room.glb 0.5   # joins it into about 75 pieces
 ```
@@ -45,7 +46,7 @@ A new project appears in the list under the bench straight away. To put it on th
 ### How it loads
 
 1. `boot.js` asks for the 3D code and starts the downloads listed in `first.js` beside it. `files.js` hands them over when they are asked for. The build zips every model (`astro.config.mjs`), and pictures with a `later` version start small.
-2. `index.js` has the graphics card prepare the common materials while the files are on their way, then `bring`s in the projects. `fuse.js` joins their small still parts into a few big ones, which cuts the number of drawing orders per frame. A part that moves by itself needs `userData.live = true`, or it will be joined to its neighbors and stop moving.
+2. `index.js` has the graphics card prepare one of every kind of surface (`samples.js`) while the files are on their way, then `bring`s in the projects. A program takes a weak card a quarter of a second or more, so surfaces share them where they can. After adding a new kind, run `node tools/late.mjs`: it names whatever is prepared too late. `fuse.js` joins their small still parts into a few big ones, which cuts the number of drawing orders per frame. A part that moves by itself needs `userData.live = true`, or it will be joined to its neighbors and stop moving.
 3. Everything is compiled in the background for the picture it will be drawn into, and every light and texture slot exists from the start. Adding a light or a texture slot later makes the graphics card recompile every material, which is a visible stall.
 4. When the bench is running, `sharpen` and `refine` swap in the large pictures and light maps, one at a time.
 
@@ -54,6 +55,9 @@ A new project appears in the list under the bench straight away. To put it on th
 - `beat.js` draws about 60 pictures a second on every screen. Without it, a 165 Hz or 240 Hz screen keeps the graphics card at full load for no visible gain. After a minute without input it draws half as many.
 - `pace.js` picks one of four levels: first by the name of the graphics card, then by how long the card takes for a picture, where the browser tells. `QUALITY` in `index.js` says what each level draws. The result is remembered in the browser.
 - `finish.js` works out blur, glow and contact shadows at half size or less, and puts them together in one full-size pass.
+- `shine.js` replaces three.js's light and shadow code with a shorter version for exactly the lamps in this room. The two lowest levels also get `LEAN` surfaces, with no bumps and fewer shadow readings.
+- `cover.js` blurs what each lamp sees of the moving things, so that the room reads a soft shadow once instead of fourteen times. The lowest levels use it.
+- The reflections for every roughness are in `public/room/light/cubes.webp`, made by `tools/room/cubes.mjs`.
 
 Press Shift+P on the home page to see the numbers: the graphics card, pictures per second, milliseconds per picture for each step, and when each part of the start was done.
 
