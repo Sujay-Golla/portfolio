@@ -36,36 +36,44 @@ const gently = async (job) => {
   try { return await job(); } finally { if (queue.length) queue.shift()(); else free++; }
 };
 let last = Promise.resolve();
-const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
+const STRIP = 1.5e6; // pixels that go over in one go, about 4 ms on a weak laptop
+let strip = STRIP;
+/** Pauses that take much longer than asked mean slow frames. Fewer, larger strips then get there sooner, and nobody can see the difference. */
+const pause = async (ms) => {
+  const from = performance.now();
+  await new Promise((r) => { setTimeout(r, ms); });
+  const took = performance.now() - from;
+  if (took > 60) strip *= 2; else if (took < 20) strip = Math.max(STRIP, strip / 2);
+};
 export const inTurn = (job) => {
   const done = last.then(job);
   last = done.catch(() => {}).then(() => pause(8));
   return done;
 };
-/** Waits until the graphics card has done everything it was asked for. Whatever comes next then can't hold up the page. */
-const idle = async (gl) => {
+/** Waits until the graphics card has done what it was asked for, so that the next thing can't hold up the page.
+ *  A card that is always behind gets `most` milliseconds, or the pictures would take minutes. */
+const idle = async (gl, most) => {
   const sign = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   gl.flush();
   const from = performance.now();
-  do await pause(4); while (sign && !gl.isContextLost() && gl.getSyncParameter(sign, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - from < 500);
+  do await pause(4); while (sign && !gl.isContextLost() && gl.getSyncParameter(sign, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - from < most);
   gl.deleteSync(sign);
 };
-const STRIP = 1.5e6; // pixels that go over in one go, about 4 ms on a weak laptop
 /** Hands a picture to the graphics card in strips. One of these pictures in one go would hold up the page for a tenth of a second. */
 export const slowly = (renderer, t) => inTurn(async () => {
   const { image } = t;
+  if (document.hidden || strip >= image.width * image.height) { renderer.initTexture(t); return; }
   const gl = renderer.getContext();
-  const rows = document.hidden ? image.height : Math.ceil(STRIP / image.width);
-  await idle(gl);
+  await idle(gl, 250);
   t.source.dataReady = t.mipmapsAutoUpdate = false; // only makes room for it
   renderer.initTexture(t);
   t.source.dataReady = true;
-  for (let y = 0; y < image.height; y += rows) {
-    await idle(gl);
-    const end = Math.min(y + rows, image.height);
+  for (let y = 0, end; y < image.height; y = end) {
+    await idle(gl, 24);
+    end = Math.min(y + Math.ceil(strip / image.width), image.height);
     t.mipmapsAutoUpdate = end === image.height; // the smaller sizes are made from the whole picture
-    const strip = new THREE.Box2(new THREE.Vector2(0, y), new THREE.Vector2(image.width, end));
-    renderer.copyTextureToTexture({ image }, t, strip, strip.min);
+    const part = new THREE.Box2(new THREE.Vector2(0, y), new THREE.Vector2(image.width, end));
+    renderer.copyTextureToTexture({ image }, t, part, part.min);
   }
 });
 /** The larger versions that `sharpen` will want. */
