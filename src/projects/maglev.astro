@@ -20,13 +20,13 @@ const checks = [
 ---
 <Cover p={p}><Controls id="maglev" /></Cover>
 
-<section class="wrap sect g"><div class="c8"><Part s={open} big /></div></section>
+<section class="wrap sect g" data-s="opening"><div class="c8"><Part s={open} big /></div></section>
 
-<section class="full">
+<section class="full" data-s="tile">
   <div class="wrap"><div class="tileplot"><Scene id="tile" /></div></div>
 </section>
 
-<section class="wrap sect g">
+<section class="wrap sect g" data-s="check">
   <div class="c4 stick"><Part s={check} /></div>
   <div class="c7 f6">
     <table class="bars">
@@ -39,14 +39,14 @@ const checks = [
   </div>
 </section>
 
-<section class="full heatband">
+<section class="full heatband" data-s="heat">
   <div class="wrap g">
     <div class="c8"><div class="heatplot"><Scene id="heat" /></div></div>
     <div class="c4 mid"><Part s={heat} /></div>
   </div>
 </section>
 
-<section class="wrap sect g"><div class="c6 f7"><Part s={next} /></div></section>
+<section class="wrap sect g" data-s="next"><div class="c6 f7"><Part s={next} /></div></section>
 
 <style>
   .tileplot { height: clamp(230px, 26vw, 400px); }

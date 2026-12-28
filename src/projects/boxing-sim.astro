@@ -3,7 +3,7 @@ import Cover from '../components/Cover.astro';
 import Scene from '../components/Scene.astro';
 import Controls from '../components/Controls.astro';
 import Part from '../components/Part.astro';
-import Fig from '../components/Fig.astro';
+import Gallery from '../components/Gallery.astro';
 const { p, s } = Astro.props;
 const open = s();
 const angles = s('Reading a punch');
@@ -11,23 +11,21 @@ const cores = s('One core each');
 ---
 <Cover p={p}><Controls id="boxing" /></Cover>
 
-<section class="wrap sect g"><div class="c8 f4"><Part s={open} big /></div></section>
+<section class="wrap sect g" data-s="opening"><div class="c8 f4"><Part s={open} big /></div></section>
 
-<section class="full">
+<section class="full" data-s="angles">
   <div class="wrap g">
     <div class="c8" data-scene-root><div class="armplot"><Scene id="arm" /></div></div>
     <div class="c4 low"><Part s={angles} /></div>
   </div>
 </section>
 
-<section class="wrap sect g">
+<section class="wrap sect g" data-s="cores">
   <div class="c4"><Part s={cores} /></div>
   <div class="c8"><div class="coreplot"><Scene id="cores" /></div></div>
 </section>
 
-<section class="wrap sect g">
-  <div class="c10"><Fig html={open.figs[0]} class="paper" /></div>
-</section>
+<section class="wrap sect" data-s="opening-pictures"><Gallery figs={open.figs} /></section>
 
 <style>
   .armplot { height: clamp(380px, 40vw, 560px); }

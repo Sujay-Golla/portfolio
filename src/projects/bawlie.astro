@@ -2,8 +2,8 @@
 import Cover from '../components/Cover.astro';
 import Scene from '../components/Scene.astro';
 import Part from '../components/Part.astro';
-import Fig from '../components/Fig.astro';
-import { url } from '../lib.js';
+import Gallery from '../components/Gallery.astro';
+import { url, at } from '../lib.js';
 const { p, s } = Astro.props;
 const open = s();
 const upright = s('Staying upright');
@@ -11,17 +11,17 @@ const tests = s('Tests');
 ---
 <Cover p={p} scene="ball" />
 
-<section class="wrap sect g">
+<section class="wrap sect g" data-s="opening">
   <div class="c6"><Part s={open} big /></div>
-  <div class="c5 f8"><figure class="shot"><video src={url(p.data.video)} poster={url(p.data.cover)} aria-label={p.data.videoAlt} data-loop muted loop playsinline preload="metadata"></video><figcaption>Driving in sand</figcaption></figure></div>
+  <div class="c5 f8"><figure class="shot"><video {...at(p, 'video')} src={url(p.data.video)} poster={url(p.data.cover)} aria-label={p.data.videoAlt} data-loop muted loop playsinline preload="metadata"></video><figcaption>Driving in sand</figcaption></figure></div>
 </section>
 
-<section class="inside">
+<section class="inside" data-s="bawlie">
   <Scene id="bawlie" />
   <p class="wrap soft small">Redrawn from our team's diagram. Swing the weight with your cursor or finger.</p>
 </section>
 
-<section class="full">
+<section class="full" data-s="upright">
   <div class="wrap g">
     <div class="c5"><Part s={upright} /></div>
     <pre class="c7 code">{`float filteredAngle = `}<b>0.98 * gyroAngleX + 0.02 * accAngleX</b>{`;
@@ -33,14 +33,12 @@ float pidOutput = (Kp * error)       `}<i>// 0.9</i>{`
   </div>
 </section>
 
-<section class="wrap sect g">
+<section class="wrap sect g" data-s="tests">
   <div class="c5"><Part s={tests} /></div>
-  <div class="c12 trio">{tests.figs.slice(0, 3).map((f) => <Fig html={f} />)}</div>
-  <div class="c7 f6"><Fig html={tests.figs[3]} class="bleed" /></div>
 </section>
+<section class="wrap figs" data-s="tests-pictures"><Gallery figs={tests.figs} /></section>
 
 <style>
   .inside :global(.scene) { height: clamp(380px, 46vw, 600px); }
   .inside p { padding-block: 14px 0; }
-  .trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; }
 </style>

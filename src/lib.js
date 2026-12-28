@@ -1,44 +1,64 @@
 import { getCollection } from 'astro:content';
+import { parse, ELEMENT_NODE } from 'ultrahtml';
 import site from './site.json';
+import { info } from './media.js';
+import { blocks, images } from './scripts/edit/md.js';
+import { figure, gallery } from './scripts/edit/sections.js';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 /** Adds the deploy folder (for example /portfolio) to an internal path. */
 export const url = (p) => (/^\/(?!\/)/.test(p) ? base + p : p);
 
-export const projects = async () => (await getCollection('projects', (p) => !p.data.draft)).sort((a, b) => a.data.order - b.data.order);
-export const devlog = async () => (await getCollection('devlog', (p) => !p.data.draft)).sort((a, b) => b.data.date - a.data.date);
+export const everyProject = async () => (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+/** What visitors are shown. A hidden entry still has a page, so that it can be edited there, but nothing links to it. */
+export const projects = async () => (await everyProject()).filter((p) => !p.data.draft);
+export const everyDevlog = async () => (await getCollection('devlog')).sort((a, b) => b.data.date - a.data.date);
+export const devlog = async () => (await everyDevlog()).filter((p) => !p.data.draft);
 export const day = (d) => d.toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
-/** Turns captioned images into figures, .mp4 images into videos, and prefixes internal links. */
-export function prose(html = '') {
-  const media = (tag) => {
-    const get = (n) => tag.match(new RegExp(`\\b${n}="([^"]*)"`))?.[1] ?? '';
-    const [src, alt, title] = [get('src'), get('alt'), get('title')];
-    const el = /\.mp4$/.test(src)
-      ? `<video src="${src}" poster="${src.replace('.mp4', '-poster.webp')}" aria-label="${alt}" controls muted loop playsinline preload="none"></video>`
-      : `<img src="${src}" alt="${alt}" loading="lazy" decoding="async">`;
-    return `<figure>${el}${title ? `<figcaption>${title}</figcaption>` : ''}</figure>`;
-  };
-  return html
-    .replace(/<p>((?:\s*<img[^>]*>\s*)+)<\/p>/g, (_, imgs) => {
-      const all = imgs.match(/<img[^>]*>/g).map(media);
-      return all.length > 1 ? `<div class="row">${all.join('')}</div>` : all[0];
-    })
-    .replace(/\b(src|href|poster)="(\/(?!\/)[^"]*)"/g, (_, a, p) => `${a}="${url(p)}"`);
+/** Tells the page editor where a value comes from: `at(p, 'status')` marks an element that shows a project's status. */
+export const at = (entry, field) => ({ 'data-k': `${entry.collection}/${entry.id}:${field}` });
+
+/** The figure for a picture named in the content, with its real shape. */
+export const pictured = (img, extra) => figure({ ...info(img.src), ...img }, extra, url);
+
+/** Marks each top-level element of rendered Markdown with the number of the block it came from (data-b), so the page
+ *  editor can write a change back to the right place. Pictures become figures, and several in a row become a gallery. */
+export function prose(html = '', body = '') {
+  const source = blocks(body);
+  const top = parse(html).children.filter((n) => n.type === ELEMENT_NODE);
+  const matched = source.length === top.length;
+  if (body && !matched) console.warn(`This text can't be edited on its page, because its Markdown has ${source.length} blocks and its HTML has ${top.length}: ${body.slice(0, 60)}`);
+  return top.map((n, b) => {
+    const raw = html.slice(n.loc[0].start, n.loc.at(-1).end);
+    const pics = matched && images(source[b]);
+    if (pics) {
+      const figs = pics.map((img, i) => pictured(img, { 'data-f': `${b}.${i}` }));
+      return figs.length > 1 ? gallery(figs) : figs[0];
+    }
+    const mark = matched ? ` data-b="${b}"` : '';
+    let r = -1;
+    let c;
+    return raw.replace(/^<(\w+)/, `<$1${mark}`)
+      .replace(/<tr>|<t[hd](?=[ >])/g, (t) => { if (t === '<tr>') { r++; c = 0; return t; } return matched ? `${t} data-cell="${b}.${r}.${c++}"` : t; });
+  }).join('\n').replace(/\b(href)="(\/(?!\/)[^"]*)"/g, (_, a, p) => `${a}="${url(p)}"`);
 }
 
 /** Splits a project's Markdown at its ## headings so a layout can place each part.
- *  s('Heading') gives { title, html, figs } and rest() gives whatever was not placed. */
+ *  s('Heading') gives { title, html, figs } and rest() gives whatever was not placed. A heading that was renamed on the
+ *  site keeps its old name in a comment, `## New name <!-- Heading -->`, and is still found by it. */
 export function sections(p) {
-  const all = prose(p.rendered?.html).split(/(?=<h2[ >])/).map((chunk) => {
-    const title = chunk.match(/^<h2[^>]*>([\s\S]*?)<\/h2>/)?.[1] ?? '';
+  const all = prose(p.rendered?.html, p.body).split(/(?=<h2[ >])/).map((chunk) => {
+    const [, b, inner = ''] = chunk.match(/^<h2(?: data-b="(\d+)")?[^>]*>([\s\S]*?)<\/h2>/) ?? [];
+    const text = inner.replace(/<!--[\s\S]*?-->/g, '').trim();
+    const name = inner.match(/<!--\s*([\s\S]*?)\s*-->/)?.[1] ?? text;
     const figs = [];
-    const html = chunk.replace(/^<h2[^>]*>[\s\S]*?<\/h2>/, '').replace(/<figure>[\s\S]*?<\/figure>/g, (f) => { figs.push(f); return ''; }).replace(/<div class="row"><\/div>/g, '').trim();
-    return { title, html, figs };
+    const html = chunk.replace(/^<h2[^>]*>[\s\S]*?<\/h2>/, '').replace(/<figure[ >][\s\S]*?<\/figure>/g, (f) => { figs.push(f); return ''; }).replace(/<div class="gal">(?:\s*<div class="gal-row"[^>]*>\s*<\/div>)*\s*<\/div>/g, '').trim();
+    return { name, title: text && (b ? `<span data-b="${b}">${text}</span>` : text), html, figs };
   });
   const placed = new Set();
-  const s = (title = '') => {
-    const hit = all.find((x) => x.title === title);
+  const s = (name = '') => {
+    const hit = all.find((x) => x.name === name);
     if (hit) placed.add(hit);
     return hit ?? { title: '', html: '', figs: [] };
   };

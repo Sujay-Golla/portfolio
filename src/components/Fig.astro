@@ -1,4 +1,5 @@
 ---
+// One picture on its own. Use Gallery for two or more.
 const { html, class: c } = Astro.props;
 ---
-{html && <Fragment set:html={html.replace('<figure>', `<figure class="shot ${c ?? ''}">`)} />}
+{html && <Fragment set:html={c ? html.replace(/^<figure class="/, `$&${c} `) : html} />}

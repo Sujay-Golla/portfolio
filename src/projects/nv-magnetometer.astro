@@ -8,9 +8,9 @@ const mine = s('My part');
 ---
 <Cover p={p} scene="antenna" layout="side"><p class="soft small">A drawing of the arrangement, not to scale.</p></Cover>
 
-<section class="wrap sect g"><div class="c8 f4"><Part s={open} big /></div></section>
+<section class="wrap sect g" data-s="opening"><div class="c8 f4"><Part s={open} big /></div></section>
 
-<section class="full" data-scene-root>
+<section class="full" data-scene-root data-s="odmr">
   <div class="wrap">
     <div class="dips"><Scene id="odmr" /></div>
     <div class="under">
@@ -21,7 +21,7 @@ const mine = s('My part');
   </div>
 </section>
 
-<section class="wrap sect g">
+<section class="wrap sect g" data-s="mine">
   <div class="c5"><p class="figure">−47.9 dB</p><p class="soft">Simulated S11 at 2.872 GHz</p></div>
   <div class="c6 f7"><Part s={mine} /></div>
 </section>

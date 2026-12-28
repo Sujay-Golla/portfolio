@@ -100,15 +100,21 @@ GitHub Pages needs a public repository unless you have a paid plan. Vercel, Netl
 
 The words live in `src/content/projects/<id>.md`. Each `## Heading` there is one part of the page. `src/projects/<id>.astro` places those parts, and the drawings and models around them. If you edit the words, the layout stays. If you add a heading the layout doesn't know, it appears at the end of the page. A project with no file in `src/projects` gets the plain layout, so a new project needs only its Markdown.
 
-Some layouts look for a heading by name, such as `s('Staying upright')`. If you rename one, rename it in the layout too, or its text moves to the end.
+Layouts look for a heading by name, such as `s('Staying upright')`. If you rename one in the file, keep the old name in a comment, as in `## New name <!-- Staying upright -->`, or its text moves to the end. The editor on the site does this for you.
+
+Several pictures in a row go through `<Gallery>`, which gives them one height and shows each one whole. Every section of a layout has a `data-s` name. Hidden and added sections refer to it, so don't change one that is in use.
 
 `band` is the color of the light on the page, and `still` is the picture used in the link from the previous project.
 
-## Post a devlog, ship or project
+## Edit the site in the browser
 
-Open `/admin/` on the site and sign in with a GitHub token. Make a [fine-grained token](https://github.com/settings/personal-access-tokens/new) limited to this repository, with Contents set to Read and write. The page is public, but only a token with write access can save anything, because GitHub checks every change. The token stays in the browser tab until you close it or sign out.
+Open `/admin/` and sign in with a GitHub token. The page has a link that fills in most of the token form: limit it to this repository, with Contents set to Read and write. The admin page is public, but only a token with write access can save anything, because GitHub checks every change. The token stays in the browser tab, or on the computer if you choose to stay signed in, until you sign out.
 
-Photos are resized in the browser, which also removes their location data. A save is one commit, and the site rebuilds after it.
+Pick a page, then click any text or picture on it to change it. Between sections there is a button that adds one from a template: text, text beside a picture, pictures in a row, one large picture, columns, big numbers, steps, a table, code, or a YouTube video. Templates hold only the content, and the styles come from the site, so what you add can't break the layout. Built-in sections can be hidden and shown again. Publish saves everything as one commit, and the site rebuilds after it.
+
+New devlogs, ships and projects start on `/admin/` too. Photos are resized in the browser, which also removes their location data.
+
+How it works: `src/middleware.js` marks every text and picture in the built pages with where it came from, and `src/scripts/edit` turns those marks into editable boxes for whoever is signed in. Words from Markdown go back to the Markdown. Words and pictures that live in a layout, and added or hidden sections, go to `src/edits/<page>.json`, which the build applies over the layout. If you change such a text in the layout later, the edit no longer matches and the layout's new text is used. Templates are drawn by `src/scripts/edit/sections.js`, both in the build and in the editor.
 
 You can also write files by hand:
 
@@ -122,7 +128,7 @@ New files start with `draft: true`. Remove that line to publish.
 
 ## Update a project's progress
 
-Each project is one file in `src/content/projects`. Change its `status:` line, or use Edit in `/admin/`, and every page that mentions the project follows.
+Each project is one file in `src/content/projects`. Change its `status:` line, or edit it on the site, and every page that mentions the project follows.
 
 `angles` holds the line shown on each role page. `scene` picks an interactive model from `src/scripts/scenes`. Projects without a scene show `video` or `cover`.
 

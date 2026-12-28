@@ -37,7 +37,7 @@ const devlog = defineCollection({
     project: reference('projects').optional(),
     kind: z.enum(['devlog', 'ship']).default('devlog'),
     hours: z.number().optional(),
-    images: z.array(z.object({ src: z.string(), alt: z.string().default('') })).default([]),
+    images: z.array(z.object({ src: z.string(), alt: z.string().default(''), caption: z.string().optional() })).default([]),
     draft: z.boolean().default(false),
   }),
 });

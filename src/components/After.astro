@@ -1,16 +1,18 @@
 ---
 // What every project page ends with: text no layout placed, its devlogs, and the next project.
+import Gallery from './Gallery.astro';
 import { url, day, devlog } from '../lib.js';
+import { slugify } from '../scripts/admin/content.js';
 const { p, next, s } = Astro.props;
 const logs = (await devlog()).filter((l) => l.data.project?.id === p.id);
 const n = next.data;
 const still = n.still ?? (n.scene && !['fluid', 'ardb'].includes(n.scene) ? `/posters/${n.scene}.webp` : n.cover);
 ---
 {s.rest().map((x) => (
-  <section class="wrap sect"><div class="prose">{x.title && <h2 set:html={x.title} />}<Fragment set:html={x.html} />{x.figs.map((f) => <Fragment set:html={f} />)}</div></section>
+  <section class="wrap sect" data-s={`text-${slugify(x.name)}`}><div class="part">{x.title && <h2 set:html={x.title} />}<div class="prose" set:html={x.html} /></div><Gallery figs={x.figs} /></section>
 ))}
 {logs.length > 0 && (
-  <section class="wrap sect">
+  <section class="wrap sect" data-s="notes">
     <h2>Build notes</h2>
     <ul class="notes">
       {logs.map((l) => (
