@@ -8,7 +8,8 @@ import { samples } from './samples.js';
 import { effort } from './shine.js';
 import { touch } from './touch.js';
 import { ahead } from '../files.js';
-import { blank, picture, sharpen, wanted } from '../pictures.js';
+import { blank, memory, picture, sharpen, wanted } from '../pictures.js';
+import { lighter } from './lighter.js';
 import { Finish } from './finish.js';
 import { pace } from './pace.js';
 import { quality } from '../quality.js';
@@ -85,7 +86,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     async change() {
       if (busy) return;
       while (shown && effort(scene, quick())) { busy = true; await warmUp(scene); busy = false; }
-      if (stage.complete && !quick()) still.roughen();
+      if (stage.complete) { if (quick()) lighten().catch(() => {}); else still.roughen(); }
       size();
       if (shown && !running) render(0);
     },
@@ -93,6 +94,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   /** Phones and tablets always get the quick kind of surface: it looks the same there, and is easier on the battery. */
   const quick = () => coarse || QUALITY[speed.tier].lean;
   quality.lean = quick();
+  memory.keep = !coarse;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x050506);
   const camera = new THREE.PerspectiveCamera(34, 1, 40, 9000);
@@ -180,6 +182,10 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     l.shadow.map?.dispose();
     l.shadow.map = null;
   };
+  /** Upright phones: the text stands below the project instead of beside it. room.css has the same rule. */
+  const tall = () => w <= 900 && h >= w;
+  /** There the text's background hides the lower part of the room, so that part isn't drawn, unless a badge is held up. */
+  const cut = () => (tall() && !inHand ? 0.66 : 1);
   let made = null;
   const size = () => {
     const q = QUALITY[speed.tier];
@@ -191,9 +197,10 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
       over.shadow.needsUpdate = deskLight.shadow.needsUpdate = renderer.shadowMap.needsUpdate = true;
     }
     // Never more pixels than the screen has, and never more than the machine is good for.
-    const r = Math.min(devicePixelRatio, Math.max(0.6, Math.sqrt((q.pixels * 1e6) / (w * h))) * speed.ease);
+    const r = Math.min(devicePixelRatio, Math.max(0.6, Math.sqrt((q.pixels * 1e6) / (w * h * cut()))) * speed.ease);
     renderer.setPixelRatio(r);
-    renderer.setSize(w, h, false);
+    renderer.setSize(w, h * cut(), false);
+    canvas.style.height = `${cut() * 100}%`;
     finish.setSize(canvas.width, canvas.height);
   };
 
@@ -204,7 +211,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   let where = 0;
   const pose = (id) => {
     const v = VIEWS[id];
-    const wide = w > 900;
+    const wide = !tall();
     const hero = id === 'hero';
     // The part of the screen the text leaves free, as fractions.
     const fw = wide && !hero ? 0.62 : 1;
@@ -215,10 +222,11 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     let dist = Math.max(v.r / tan / fh, need / (tan * (w / h)) / fw);
     const at = v.at.clone();
     if (hero) {
-      if (asp < 1.35) { at.set(-430, 540, 0); dist = Math.max(830 / tan / fh / 1.18, 620 / (tan * (w / h))); }
+      // Upright, there is room for the arm, the tools and the name, between the menu and the text.
+      if (!wide) { at.set(-390, 590, 0); dist = Math.max(540 / tan / Math.max(0.3, 1 - 450 / h), 690 / (tan * (w / h))); } else if (asp < 1.35) { at.set(-430, 540, 0); dist = Math.max(830 / tan / fh / 1.18, 620 / (tan * (w / h))); }
     }
     const [yaw, pitch] = (!wide && v.tall) || [v.yaw, v.pitch];
-    return { id, at, yaw, pitch, dist, shift: wide && !hero ? 0.19 : 0, up: wide ? (hero ? clamp((820 - h) / 1600, 0, 0.11) : 0) : hero ? 0.15 : 0.21 };
+    return { id, at, yaw, pitch, dist, shift: wide && !hero ? 0.19 : 0, up: wide ? (hero ? clamp((820 - h) / 1600, 0, h < 500 ? 0.16 : 0.11) : 0) : 0.21 };
   };
   let poses = [];
   const fit = () => {
@@ -284,6 +292,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     grab.pitch = grab.turn = 0;
     grab.flipped = false;
     if (id === 'htn') wearing.play(true);
+    if (tall()) size();
     onInspect?.(id);
   };
   const flip = () => { if (inHand?.id !== 'opensauce') return; grab.flipped = !grab.flipped; grab.pitch = 0; if (reduced.matches) grab.turn = grab.flipped ? Math.PI : 0; onFlip?.(grab.flipped); };
@@ -300,7 +309,22 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     b.tv = 2.4;
     inHand = null;
     wearing.play(false);
+    if (tall()) size();
     onInspect?.(null);
+  };
+
+  // On weak cards only the project you are looking at is drawn in full detail. The maglev's coils never are: they would be
+  // more than all the rest together, and look the same.
+  const shapes = {};
+  let shaped = 'all';
+  let lightened = false;
+  const lighten = async () => {
+    if (lightened) return;
+    lightened = true;
+    for (const [id, m] of Object.entries(M)) {
+      const full = await lighter(m.g);
+      if (full) { shapes[id] = full; shaped = null; }
+    }
   };
 
   const tmp = V(0, 0, 0);
@@ -329,7 +353,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     camera.near = Math.max(8, look.dist * 0.06);
     finish.find.material.uniforms.radius.value = clamp(look.dist * 0.018, 5, 46);
     camera.lookAt(look.at);
-    if (look.shift || look.up) camera.setViewOffset(w, h, -look.shift * w, look.up * h, w, h);
+    if (look.shift || look.up || cut() < 1) camera.setViewOffset(w, h, -look.shift * w, look.up * h, w, h * cut());
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -347,7 +371,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     if (near === 'hero' || near === 'koganeee') {
       flyTo.copy(nest);
       flyTo.y += 36 * kog.open;
-      if (near === 'koganeee') flyTo.x += 0; else if (reduced.matches) flyTo.set(680, 690, 60); else if (!pointer.inside) flyTo.set(690 + 90 * Math.sin(time * 0.33), 690 + 70 * Math.sin(time * 0.51), 60);
+      if (near === 'koganeee') flyTo.x += 0; else if (reduced.matches) flyTo.set(...(tall() ? [120, 450, 160] : [680, 690, 60])); else if (!pointer.inside) { if (tall()) flyTo.set(110 + 70 * Math.sin(time * 0.33), 450 + 40 * Math.sin(time * 0.51), 160); else flyTo.set(690 + 90 * Math.sin(time * 0.33), 690 + 70 * Math.sin(time * 0.51), 60); }
       if (pointer.inside) {
         ray.setFromCamera(ndc.set(pointer.x, pointer.y), camera);
         if (ray.ray.intersectPlane(plane, hitAt)) {
@@ -361,6 +385,8 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     } else flyTo.copy(parked);
     const ctx = { focus: false, hero: near === 'hero', pointer };
     M.maglev?.detail(near === 'maglev'); // every turn of wire, but only from close by
+    const close = quick() ? near : 'all';
+    if (close !== shaped) { shaped = close; for (const [id, full] of Object.entries(shapes)) full(close === 'all' || (close === id && id !== 'maglev')); }
     for (const [id, m] of Object.entries(M)) {
       if (id === 'koganeee') { m.update(dt, time, flyTo); m.g.updateMatrixWorld(); continue; }
       ctx.focus = near === id;
@@ -379,7 +405,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
       const rect = inHand.id === 'htn' ? 205 : 135;
       const tan = Math.tan((camera.fov * Math.PI) / 360);
       // Narrow screens go by the width instead, so nothing hangs off the side.
-      const d = Math.max(rect / 2 / tan / (w > 900 ? 0.74 : 0.5), inHand.id === 'opensauce' && w < 900 ? (76 * h) / (tan * w) : 0);
+      const d = Math.max(rect / 2 / tan / (tall() ? 0.5 : 0.74), inHand.id === 'opensauce' && tall() ? (76 * h) / (tan * w) : 0);
       const m = inHand.m;
       tmp.set(0, 0, -d).applyMatrix4(camera.matrixWorld);
       // Undo the sideways offset so the badge sits where the scene is centred.
@@ -392,7 +418,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     }
 
     // Lighting
-    readingLight.intensity = damp(readingLight.intensity, inHand ? (w > 900 ? 0.5 : 1.8) : 0, 7, dt || 1);
+    readingLight.intensity = damp(readingLight.intensity, inHand ? (tall() ? 1.8 : 0.5) : 0, 7, dt || 1);
     if (inHand) { readingLight.position.copy(camera.position).add(V(-120, 260, 60)); readingLight.target.position.copy(inHand.m.position); }
     warm = damp(warm, lightsOn ? 1 : 0, 7, dt || 1);
     wantColour.setHex(MOODS[mood ?? TINT[near] ?? 'blue']);
@@ -414,10 +440,11 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     const k = near === 'koganeee' && M.koganeee ? camera.position.distanceTo(M.koganeee.g.position) : near === 'bawlie' && M.bawlie ? lerp(look.dist, camera.position.distanceTo(tmp.copy(M.bawlie.at).add(M.bawlie.g.position)), 0.7) : look.dist;
     lens.focus.value = inHand ? lerp(look.dist, camera.position.distanceTo(inHand.m.position), smooth(grab.t)) : k;
     lens.open.value = clamp(900 / lens.focus.value, 0.25, 1.7) * (inHand ? 0.7 : near === 'ar-debugger' ? 0.45 : 1);
-    // Shadows are soft and their owners slow, so every second or third frame is enough. The two lamps take turns.
-    const turn = frame % (speed.tier ? 2 : 3);
+    // Shadows are soft and their owners slow, so every second to fourth frame is enough. The two lamps take turns.
+    const turns = coarse ? 4 : speed.tier ? 2 : 3;
+    const turn = frame % turns;
     over.shadow.needsUpdate = !dt || turn === 0;
-    deskLight.shadow.needsUpdate = !dt || turn === 1;
+    deskLight.shadow.needsUpdate = !dt || turn === turns >> 1;
     renderer.shadowMap.needsUpdate = over.shadow.needsUpdate || deskLight.shadow.needsUpdate;
     const fresh = [over, deskLight].map((l) => l.shadow.needsUpdate);
     finish.render(dt);
@@ -552,7 +579,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
       touch(fuse(m.g), PRINTED.includes(id), ON_FLOOR.includes(id));
       await add(id, m.g, () => {
         M[id] = m;
-        if (id === 'koganeee') names = callouts(host, { get size() { return { w, h }; }, project(v) { const p = v.project(camera); return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h }; } }, m.labels, () => (w > 900 ? [0.425, 0.975] : [0.02, 0.98]));
+        if (id === 'koganeee') names = callouts(host, { get size() { return { w, h }; }, project(v) { const p = v.project(camera); return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h * cut() }; } }, m.labels, () => (tall() ? [0.02, 0.98] : [0.425, 0.975]));
       });
     } catch (err) { console.error(`Could not set up ${id}`, err); }
   };
@@ -563,7 +590,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   // While the files are on their way, the graphics card prepares the shaders that most of the room will use.
   scene.environment = still.environment;
   // First the two small ones that the light maps have to pass through before anything else can happen.
-  const early = [...still.passes.map((m) => warmUp(m)), warmUp(samples(still.kinds())), warmUp(scene), ...[...finish.passes, ...cover.passes.map((m) => [m])].map(([m, to]) => warmUp(m, to))];
+  const early = [...still.passes.map((m) => warmUp(m)), warmUp(samples(still.kinds())), warmUp(scene), ...[...finish.passes(coarse), ...cover.passes.map((m) => [m])].map(([m, to]) => warmUp(m, to))];
   mark('started');
   const room = still.ready.then((model) => { mark('room'); scene.add(model); still.reflect(); upload(model); return warmUp(model).then(() => handOver(model)); });
   const rest = (async () => {
@@ -598,6 +625,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   mark('complete');
   speed.watch();
   const photos = Promise.all([...area.querySelectorAll('[data-shot]')].map((el) => picture(el.dataset.shot).ready.catch(() => null))).then((all) => { pics = all; });
+  if (quick()) await lighten().catch((e) => console.warn('The shapes stay as they are', e));
   await Promise.all([still.refine(...finest).catch(() => {}), sharpen(renderer), photos]);
   mark('fine');
   stage.complete = true;

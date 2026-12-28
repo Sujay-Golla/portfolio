@@ -202,9 +202,11 @@ export class Finish {
     this.edges.material.vertexShader = FXAAShader.vertexShader;
   }
 
-  /** Each pass with the picture it draws into, for compiling them ahead of time. */
-  get passes() {
-    return [[this.find, this.shade], [this.even, this.calm], [this.shrink, this.half], [this.defocus, this.soft], [this.bright, this.halo[0][0]], [this.spread, this.halo[0][0]], [this.gather, this.halo[0][0]], [this.grade, this.picture], [this.grade, null], [this.edges, null]].map(([q, to]) => [q.material, to]);
+  /** Each pass with the picture it draws into, for compiling them ahead of time. The `few` are all that the two lowest levels use. */
+  passes(few) {
+    const all = [[this.shrink, this.half], [this.bright, this.halo[0][0]], [this.spread, this.halo[0][0]], [this.gather, this.halo[0][0]], [this.grade, null]];
+    if (!few) all.push([this.find, this.shade], [this.even, this.calm], [this.defocus, this.soft], [this.grade, this.picture], [this.edges, null]);
+    return all.map(([q, to]) => [q.material, to]);
   }
 
   /** How much work to do. Everything here is a uniform or a size, so nothing has to be compiled again. */

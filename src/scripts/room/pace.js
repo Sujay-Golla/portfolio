@@ -17,7 +17,7 @@ export function cardName(gl) {
 }
 /** A first guess. It only has to be close, because the timing below corrects it. */
 export function guess(name, coarse) {
-  if (coarse) return /Apple|Adreno \(TM\) [78]|Immortalis|Mali-G7[1-9]|Xclipse/.test(name) ? 2 : 1;
+  if (coarse) return /Adreno \(TM\) ([2-5]|6[01]\d)|Mali-(T|G[35])|PowerVR/.test(name) ? 0 : 1;
   if (/RTX|GTX 1[06]|Radeon (RX|Pro)|Arc\b.*[AB]\d{3}|Apple M\d/.test(name)) return 3;
   if (/GTX|Quadro|Iris|Radeon|Vega|Arc|Apple/.test(name)) return 2;
   return 1;
@@ -27,7 +27,7 @@ export function pace(renderer, { coarse, change }) {
   const gl = renderer.getContext();
   const clock = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   const name = cardName(gl);
-  const top = coarse ? 2 : TOP;
+  const top = coarse ? 1 : TOP; // contact shadows and a lens are lost on a small screen, and cost as much as the rest together
   let tier = clamp(memory.get() ?? guess(name, coarse), 0, top);
   let best = top; // without a clock on the card, a level that was too much is not tried again
   let [pinned, watching] = [false, false];
@@ -57,20 +57,26 @@ export function pace(renderer, { coarse, change }) {
   let calm = 0;
   let [tried, blamed] = [null, false];
   const judge = (ms) => {
-    if (!watching || pinned || ms > 250) return;
+    if (!watching || pinned || ms > (coarse ? 1000 : 250)) return; // longer than that is a page that was away
     if (rhythm.resting) { sum = n = 0; return; }
     sum += ms;
-    if (++n < 60) return;
+    if (++n < 60 && (n < 8 || sum < 2500)) return; // no need to sit through sixty slow ones
     const mean = sum / n;
     sum = n = 0;
-    const { target } = rhythm;
+    // When every picture is slow, their rate looks like the screen's own. No phone's screen is slower than 60 Hz, unless it
+    // is saving its battery, which shows below when less to draw changes nothing.
+    const target = coarse ? Math.min(rhythm.target, 1000 / 60) : rhythm.target;
     const late = mean > Math.max(target * 1.3, 21);
-    if (clock && load !== null) {
-      if (load > target * 0.8 || (late && (load > target * 0.5 || mean > 36))) { patience = Math.min(patience * 2, 64); calm = 0; less(); } else if (!late && load < target * (ease < 1 ? 0.45 : 0.32) && (tier < top || ease < 1) && ++calm >= patience) { calm = 0; more(); }
+    // Phones slow their cards down to save power, and some clocks leave out half of the work. When pictures come late and the
+    // card says it is hardly busy, the clock is no help.
+    const unsure = coarse && late && load !== null && load < target * 0.8;
+    if (clock && load !== null && !unsure) {
+      if (load > target * 0.8 || (late && (load > target * 0.5 || mean > 36))) { patience = Math.min(patience * 2, 64); calm = 0; less(); } else if (!late && load < target * (ease < 1 ? 0.45 : 0.32) && (tier < top || ease < 1) && !tried && ++calm >= patience) { calm = 0; more(); }
     } else if (mean > 21) {
-      // No clock on the card, so try less. If that changes nothing, the screen itself is slow, as on a phone saving its battery.
+      // Without a clock to go by, try less. If that changes nothing, the screen itself is slow, as on a phone saving its battery.
+      // No screen is slower than 25 a second, though, so then it goes on.
       if (blamed) return;
-      if (tried && mean > tried.mean * 0.93) { blamed = true; ease = tried.ease; step(tried.tier); return; }
+      if (tried && mean > tried.mean * 0.93 && mean < 40) { blamed = true; ease = tried.ease; step(tried.tier); return; }
       if (tier || ease > EASIEST) tried = { mean, tier, ease };
       best = Math.max(0, tier - 1);
       less();

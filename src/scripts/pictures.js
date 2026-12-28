@@ -6,6 +6,15 @@ import { quality } from './quality.js';
 const plain = new THREE.TextureLoader();
 const decode = async (path) => createImageBitmap(await blob(path), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 const larger = [];
+/** Phones are short of memory, and a browser that runs out drops the whole room. With `keep` off, a picture is let go here as soon as
+ *  the graphics card has its copy. That is only safe where a single canvas uses it. */
+export const memory = { keep: true };
+const letGo = (t) => {
+  const { image } = t;
+  if (memory.keep || !t.source.dataReady || !globalThis.ImageBitmap || !(image instanceof ImageBitmap)) return;
+  t.image = { width: image.width, height: image.height };
+  image.close();
+};
 /** A texture that fills in when its picture arrives. The picture is decoded off the main thread, so nothing stalls.
  *  `later` names a larger version of the same picture, which takes its place when `sharpen` is called.
  *  A `patient` one waits until few others are being decoded. */
@@ -14,6 +23,7 @@ export function picture(path, { srgb = true, repeat = false, sharp = 8, later, p
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = quality.lean ? sharp / 4 : sharp;
+  t.onUpdate = letGo;
   const fill = async () => {
     try {
       t.image = await (patient ? gently(() => decode(path)) : decode(path));
@@ -75,6 +85,7 @@ export const slowly = (renderer, t) => inTurn(async () => {
     const part = new THREE.Box2(new THREE.Vector2(0, y), new THREE.Vector2(image.width, end));
     renderer.copyTextureToTexture({ image }, t, part, part.min);
   }
+  letGo(t);
 });
 /** The larger versions that `sharpen` will want. */
 export const wanted = () => larger.map(([, path]) => path);
@@ -83,7 +94,7 @@ export const sharpen = (renderer) => Promise.all(larger.splice(0).map(async ([t,
   try {
     const [image] = await Promise.all([gently(() => decode(path)), t.ready]);
     const large = t.clone();
-    large.source = new THREE.Source(image);
+    large.source = new THREE.TextureSource(image);
     large.flipY = false;
     large.needsUpdate = true;
     await slowly(renderer, large);

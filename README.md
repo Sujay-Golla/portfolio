@@ -52,6 +52,10 @@ The site icon is drawn by `tools/icon.py`. `favicon.ico` and `apple-touch-icon.p
 3. Everything is compiled in the background for the picture it will be drawn into, and every light and texture slot exists from the start. Adding a light or a texture slot later makes the graphics card recompile every material, which is a visible stall.
 4. When the bench is running, the large pictures and light maps download together, and `sharpen` and `refine` swap them in. `slowly` in `pictures.js` hands each one to the graphics card in strips, each when the card is free, because a large picture in one go holds up the page for 40 to 130 ms on a weak laptop.
 
+Until the room can move, an upright phone shows a picture of each project from `public/room/still`, and `stand-in.js` zooms them in as you scroll. After changing the look of the room or a camera position, run `node tools/room/stills.mjs` to take them again.
+
+If a phone runs short of memory, its browser takes the room away. `boot.js` then shows the pictures, starts the page afresh with the least detail, and after the third time in one visit switches to the plain page.
+
 ### How it stays fast
 
 - `beat.js` draws about 60 pictures a second on every screen. Without it, a 165 Hz or 240 Hz screen keeps the graphics card at full load for no visible gain. After a minute without input it draws half as many.
@@ -59,9 +63,11 @@ The site icon is drawn by `tools/icon.py`. `favicon.ico` and `apple-touch-icon.p
 - `finish.js` works out blur, glow and contact shadows at half size or less, and puts them together in one full-size pass.
 - `shine.js` replaces three.js's light and shadow code with a shorter version for exactly the lamps in this room. The two lowest levels also get `LEAN` surfaces, with no bumps and fewer shadow readings.
 - `cover.js` blurs what each lamp sees of the moving things, so that the room reads a soft shadow once instead of fourteen times. The lowest levels use it.
+- `lighter.js` makes a coarser version of every busy shape for the two lowest levels. Only the project you are looking at is drawn in full.
+- Phones never go above level 1. Held upright, they draw only the upper two thirds of the room, because the rest is behind the text (`cut` in `index.js`), and they let go of each picture once the graphics card has it.
 - The reflections for every roughness are in `public/room/light/cubes.webp`, made by `tools/room/cubes.mjs`.
 
-Press Shift+P on the home page to see the numbers: the graphics card, pictures per second, milliseconds per picture for each step, and when each part of the start was done.
+Press Shift+P on the home page, or open it with `?numbers` at the end of the address on a phone, to see the numbers: the graphics card, pictures per second, milliseconds per picture for each step, and when each part of the start was done.
 
 ### High and low graphics
 

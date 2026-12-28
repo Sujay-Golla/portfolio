@@ -23,7 +23,10 @@ const CUT = { 'dum-e': 'dume', koganeee: 'koganeee', 'flight-controller': 'fc', 
 <Page title={role === 'all' ? undefined : cfg.label} active="Work" home>
   <section class="room" data-room id="work">
     <div class="view">
-      <img class="still" src={url('/room/hero.webp')} alt="" fetchpriority="high" />
+      <picture>
+        <source media="(max-width: 900px) and (max-aspect-ratio: 1/1)" srcset={url('/room/still/hero.webp')} />
+        <img class="still" src={url('/room/hero.webp')} alt="" fetchpriority="high" />
+      </picture>
       <div class="gl" data-gl role="img" aria-label="Sujay's workbench in 3D: three black pegboards with tools and badges, and a table where the projects below are running"></div>
       <div class="shade"></div>
       <p class="tip" data-tip hidden></p>
@@ -51,7 +54,7 @@ const CUT = { 'dum-e': 'dume', koganeee: 'koganeee', 'flight-controller': 'fc', 
         <div class="wrap">
           <div class="intro">
             <h1><span class="vh">Sujay Golla. </span><span>{cfg.title}</span></h1>
-            <p><span>I'm an Engineering Science student at the University of Toronto.</span> <span class="in-3d">This is my workbench in 3D. Scroll to look closer, or click a project.</span><span class="in-simple">This is my workbench, and these are the projects on it.</span></p>
+            <p><span>I'm an Engineering Science student at the University of Toronto.</span> <span class="in-3d">This is my workbench in 3D. Scroll to look closer, or pick a project.</span><span class="in-simple">This is my workbench, and these are the projects on it.</span></p>
           </div>
           <div class="hud">
             <ul class="switch" aria-label="Show the work for a role">

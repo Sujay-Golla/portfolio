@@ -34,6 +34,8 @@ export function stats(stage) {
       return false;
     });
   };
+  let dropped = 0;
+  try { dropped = sessionStorage.getItem('dropped') ?? 0; } catch { /* private window */ }
   const line = (a, b) => `${a.padEnd(17)}${b}`;
   const show = () => {
     const now = performance.now();
@@ -49,6 +51,7 @@ export function stats(stage) {
       clock ? line('Graphics card', `${total.toFixed(2)} ms a picture, ${((total * rate) / 10).toFixed(0)}% busy`) : 'This browser does not time the graphics card',
       ...(clock ? STEPS.filter((s) => cost[s] !== undefined).map((s) => line(`  ${s}`, `${cost[s].toFixed(2)} ms`)) : []),
       line('Drawn', `${(renderer.info.render.triangles / 1000).toFixed(0)}k triangles, ${renderer.info.render.calls} calls`),
+      ...(+dropped ? [line('Started afresh', `${dropped} times`)] : []),
       line('Files', `${files.length}, ${size.toFixed(1)} MB`),
       ...Object.entries(marks).map(([k, v]) => line(`  ${k}`, `${(v / 1000).toFixed(2)} s`)),
     ].join('\n');

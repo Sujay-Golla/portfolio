@@ -3,6 +3,7 @@ import { clamp, smooth } from '../math.js';
 import { ahead } from '../files.js';
 import { simple } from '../quality.js';
 import { FIRST, SOON } from './first.js';
+import { standIn } from './stand-in.js';
 
 const root = document.querySelector('[data-room]');
 const host = root?.querySelector('[data-gl]');
@@ -30,6 +31,40 @@ if (root && host && !simple) {
     for (let i = 0; i < c.length - 1; i++) if (mid < c[i + 1]) return i + smooth(clamp(((mid - c[i]) / (c[i + 1] - c[i]) - 0.24) / 0.52, 0, 1));
     return c.length - 1;
   };
+  const list = read();
+  const pictures = standIn(root.querySelector('.still'));
+  let stage;
+  const sync = () => {
+    const p = position();
+    stage?.go(p);
+    if (!root.classList.contains('ready')) pictures.show(els[Math.round(p)].dataset.stop);
+    root.style.setProperty('--in', clamp(p * 2, 0, 1).toFixed(3));
+  };
+  addEventListener('scroll', sync, { passive: true });
+  addEventListener('resize', sync);
+  sync();
+
+  // A phone that is short of memory takes the graphics card's part of the room away. The page then starts afresh, with less
+  // detail. If that keeps happening while it is being looked at, the plain page takes over.
+  let hidden = -1e9;
+  document.addEventListener('visibilitychange', () => { hidden = performance.now(); });
+  host.addEventListener('webglcontextlost', () => {
+    root.classList.remove('ready');
+    stage?.stop();
+    sync();
+    try {
+      if (!document.hidden && performance.now() - hidden > 3000) {
+        const times = +(sessionStorage.getItem('dropped') ?? 0) + 1;
+        sessionStorage.setItem('dropped', times);
+        localStorage.setItem('room-level', 0);
+        if (times > 2) sessionStorage.setItem('3d', 'no');
+      }
+    } catch { return; } // private window: the pictures stay, because nothing could stop it from starting afresh for ever
+    const again = () => { if (!document.hidden) location.reload(); };
+    document.addEventListener('visibilitychange', again);
+    setTimeout(again, 1500);
+  }, true);
+
   const goTo = (id) => {
     const el = els.find((e) => e.dataset.stop === id);
     if (!el) return;
@@ -42,9 +77,8 @@ if (root && host && !simple) {
     inspect.querySelector('[data-flip]').textContent = back ? 'Show the front' : 'Flip it over';
   };
 
-  let stage;
   code.then(({ default: room }) => room(host, {
-    stops: read(),
+    stops: list,
     onReady: connect,
     onApart(v) { const b = root.querySelector('[data-apart]'); if (b) b.textContent = v ? 'Put it back together' : 'Take it apart'; },
     onPick: goTo,
@@ -72,30 +106,23 @@ if (root && host && !simple) {
   function connect(s) {
     stage = s;
     window.__room = s;
-    const sync = () => {
-      const p = position();
-      s.go(p);
-      root.style.setProperty('--in', clamp(p * 2, 0, 1).toFixed(3));
-    };
-    addEventListener('scroll', sync, { passive: true });
-    addEventListener('resize', sync);
     sync();
     s.render(0);
     root.classList.add('ready');
+    setTimeout(() => { if (root.classList.contains('ready')) pictures.clear(); }, 1200);
     // Run whenever the room is on screen. Browsers are not reliable about announcing that: observers and frames can stay
     // silent when a tab or frame that was hidden comes back. So this also looks for itself, twice a second.
-    const wake = () => { const r = host.getBoundingClientRect(); if (!document.hidden && r.bottom > 0 && r.top < innerHeight) s.start(); else s.stop(); };
+    const wake = () => { if (!root.classList.contains('ready')) return; const r = host.getBoundingClientRect(); if (!document.hidden && r.bottom > 0 && r.top < innerHeight) s.start(); else s.stop(); };
     for (const e of ['pageshow', 'focus', 'resize', 'scroll', 'pointerdown']) addEventListener(e, wake, { passive: true });
     document.addEventListener('visibilitychange', wake);
     setInterval(wake, 500);
     wake();
 
-    // Shift+P: how fast this machine draws the room, and where the time goes
+    // Shift+P, or ?numbers in the address on a phone: how fast this machine draws the room, and where the time goes
     let hide = null;
-    addEventListener('keydown', async (e) => {
-      if (e.key !== 'P' || !e.shiftKey || e.ctrlKey || e.metaKey) return;
-      if (hide) { hide(); hide = null; } else { const { stats } = await import('./stats.js'); hide ??= stats(s); }
-    });
+    const numbers = async () => { if (hide) { hide(); hide = null; } else { const { stats } = await import('./stats.js'); hide ??= stats(s); } };
+    addEventListener('keydown', (e) => { if (e.key === 'P' && e.shiftKey && !e.ctrlKey && !e.metaKey) numbers(); });
+    if (new URLSearchParams(location.search).has('numbers')) numbers();
 
     root.addEventListener('click', (e) => {
       const b = e.target.closest('button');

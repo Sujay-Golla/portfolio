@@ -39,8 +39,8 @@ export const plastic = (color, roughness = 0.55) => new THREE.MeshStandardMateri
 export const metal = (color, roughness = 0.35) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.85 });
 
 /** The top of the flight controller as it was made: copper, solder mask, pads and lettering drawn from its Gerber files. */
-export async function boardFace() {
-  const [map, m] = await Promise.all(['top', 'top-m'].map((n) => picture(`pcb/small/${n}.webp`, { srgb: n === 'top', later: `pcb/${n}.webp` }).ready));
+export async function boardFace(large = true) {
+  const [map, m] = await Promise.all(['top', 'top-m'].map((n) => picture(`pcb/small/${n}.webp`, { srgb: n === 'top', later: large && `pcb/${n}.webp` }).ready));
   const face = new THREE.Mesh(new THREE.PlaneGeometry(66.05, 71.05).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map, roughnessMap: m, metalnessMap: m, metalness: 1, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   face.position.y = 1.63;
   face.receiveShadow = true;

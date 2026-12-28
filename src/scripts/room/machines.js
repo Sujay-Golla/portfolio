@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { quality } from '../quality.js';
 import { boardFace, cad, clamp, damp, joint, lerp, loadParts, metal, plastic, rad, reduced, smooth } from '../stage.js';
 import { json } from '../files.js';
 import { buildDume } from '../rigs/dume.js';
@@ -262,7 +263,7 @@ export async function controller(at) {
   for (const p of Object.values(parts)) inner.add(p);
   inner.position.set(-154.5, 0, -84.5);
   b.add(inner);
-  b.add(await boardFace());
+  b.add(await boardFace(quality.fine));
   // D5 is wired to the 3.3 V rail and D3 to the STM32. Both are red, and sit where the board file puts them.
   const led = (x, z) => { const l = new THREE.Mesh(new RoundedBoxGeometry(1.15, 0.36, 0.86, 2, 0.12), new THREE.MeshBasicMaterial()); l.position.set(x - 154.5, 2.44, z - 84.5); b.add(l, box(1.7, 0.86, 0.9, plastic(0xdcd8cc, 0.5), l.position.x, 2.03, l.position.z)); return l; };
   const [status, power] = [led(142.925, 101.5), led(143, 105.5)];
