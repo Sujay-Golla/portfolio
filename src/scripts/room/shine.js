@@ -172,7 +172,7 @@ export function effort(root, lean) {
   let changed = false;
   root.traverse((o) => {
     for (const m of [o.material].flat()) {
-      if (!m?.isMeshStandardMaterial || !!m.defines.LEAN === lean) continue;
+      if (!m?.isMeshStandardMaterial || 'LEAN' in m.defines === lean) continue;
       if (lean) m.defines.LEAN = ''; else delete m.defines.LEAN;
       m.needsUpdate = changed = true;
     }
