@@ -26,12 +26,14 @@ const nav = [['/#work', 'Work'], ['/devlog/', 'Devlog'], ['/resume/', 'Resume']]
     <meta property="og:image" content={new URL(url(image), Astro.site)} />
     <meta name="twitter:card" content="summary_large_image" />
     {noindex && <meta name="robots" content="noindex" />}
-    <script is:inline>
+    <script is:inline data-home={home || undefined}>
       // The plain page is the default. This switches to 3D before anything is drawn, if the visitor's machine can do it
       // on a graphics card and they haven't picked Low or asked their browser to save data.
       (() => {
         let [pick, can] = [null, null];
         try { pick = localStorage.getItem('graphics'); can = sessionStorage.getItem('3d'); } catch { /* private window */ }
+        // The page editor works on the plain home page, where all the text is on view.
+        if (document.currentScript.dataset.home && (location.hash === '#edit' || (() => { try { return sessionStorage.getItem('editing'); } catch { return null; } })())) return;
         if (pick === 'low' || (pick !== 'high' && navigator.connection?.saveData)) return;
         if (can === null) {
           const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: pick !== 'high' });
@@ -58,7 +60,7 @@ const nav = [['/#work', 'Work'], ['/devlog/', 'Devlog'], ['/resume/', 'Resume']]
     <main id="main"><slot /></main>
     <footer class="foot">
       <div class="wrap">
-        <p class="big">{site.availability}.</p>
+        <p class="big"><span data-k="site:availability">{site.availability}</span>.</p>
         <ul>
           <li><a href={`mailto:${site.email}`}>{site.email}</a></li>
           <li><a href={site.linkedin}>LinkedIn</a></li>

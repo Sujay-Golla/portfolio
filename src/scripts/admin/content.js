@@ -22,23 +22,3 @@ export function split(text) {
   if (!m) throw new Error('This file has no header block between --- lines.');
   return { head: m[1], body: m[2] };
 }
-
-/** Reads one top-level value such as `status:` from the header. */
-export function getField(text, key) {
-  const raw = split(text).head.match(new RegExp(`^${key}:[ \\t]*(.*)$`, 'm'))?.[1].trim() ?? '';
-  if (raw.startsWith('"')) return JSON.parse(raw);
-  if (raw.startsWith("'")) return raw.slice(1, -1).replace(/''/g, "'");
-  return raw;
-}
-
-/** Replaces top-level values and the body, leaving every other header line alone. */
-export function edit(text, fields, body) {
-  const parts = split(text);
-  let head = parts.head;
-  for (const [key, value] of Object.entries(fields)) {
-    const line = typeof value === 'string' ? `${key}: ${q(value)}` : `${key}: ${value}`;
-    const at = new RegExp(`^${key}:.*$`, 'm');
-    head = at.test(head) ? head.replace(at, () => line) : `${head}\n${line}`;
-  }
-  return `---\n${head}\n---\n${(body ?? parts.body).trim()}\n`;
-}

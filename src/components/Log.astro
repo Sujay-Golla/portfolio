@@ -1,5 +1,6 @@
 ---
-import { url, prose, day } from '../lib.js';
+import Gallery from './Gallery.astro';
+import { url, prose, day, at, pictured } from '../lib.js';
 import { getEntry } from 'astro:content';
 const { l, single = false } = Astro.props;
 const d = l.data;
@@ -14,12 +15,10 @@ const T = single ? 'h1' : 'h2';
     {d.kind === 'ship' && <p>Shipped</p>}
   </div>
   <div>
-    <T>{single ? d.title : <a href={url(`/devlog/${l.id}/`)}>{d.title}</a>}</T>
+    <T {...(single ? at(l, 'title') : {})}>{single ? d.title : <a href={url(`/devlog/${l.id}/`)}>{d.title}</a>}</T>
     <div class="prose">
-      <Fragment set:html={prose(l.rendered?.html)} />
-      {d.images.length > 0 && (
-        <div class="row">{d.images.map((i) => <figure><a href={url(i.src)}><img src={url(i.src)} alt={i.alt} loading="lazy" /></a></figure>)}</div>
-      )}
+      <Fragment set:html={prose(l.rendered?.html, single ? l.body : '')} />
     </div>
+    <Gallery figs={d.images.map((i, n) => pictured(i, single ? at(l, `images.${n}`) : {}))} />
   </div>
 </article>

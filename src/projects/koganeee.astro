@@ -2,7 +2,7 @@
 import Cover from '../components/Cover.astro';
 import Scene from '../components/Scene.astro';
 import Part from '../components/Part.astro';
-import Fig from '../components/Fig.astro';
+import Gallery from '../components/Gallery.astro';
 const { p, s } = Astro.props;
 const open = s();
 const two = s('Two processors');
@@ -14,16 +14,12 @@ const helps = [['Laptop', 'Wi-Fi'], ['Touch screen', 'SPI'], ['Microphone', 'I²
 ---
 <Cover p={p} tall><p class="soft" data-scroll-hint>Scroll to take it apart</p></Cover>
 
-<section class="wrap sect g">
+<section class="wrap sect g" data-s="opening">
   <div class="c7 f2"><Part s={open} big /></div>
 </section>
-<section class="wrap g photos">
-  <div class="c5"><Fig html={open.figs[0]} class="tall" /></div>
-  <div class="c7 low"><Fig html={open.figs[1]} class="bleed" /></div>
-  <div class="c9 f4"><Fig html={open.figs[2]} class="bleed" /></div>
-</section>
+<section class="wrap figs" data-s="opening-pictures"><Gallery figs={open.figs} /></section>
 
-<section class="full">
+<section class="full" data-s="two">
   <div class="wrap g">
     <div class="c5"><h2 class="big" set:html={two.title} /></div>
     <div class="c6 f7 prose" set:html={two.html} />
@@ -37,7 +33,7 @@ const helps = [['Laptop', 'Wi-Fi'], ['Touch screen', 'SPI'], ['Microphone', 'I²
   </div>
 </section>
 
-<section class="wrap sect g">
+<section class="wrap sect g" data-s="where">
   <div class="c4"><Part s={where} /></div>
   <div class="c8" data-scene-root>
     <div class="roomplot"><Scene id="room" /></div>
@@ -45,12 +41,12 @@ const helps = [['Laptop', 'Wi-Fi'], ['Touch screen', 'SPI'], ['Microphone', 'I²
   </div>
 </section>
 
-<section class="wrap sect g voice">
-  <div class="c5"><Fig html={voice.figs[0]} class="tall" /></div>
-  <div class="c6 f7 stack low"><Part s={voice} /><Fig html={voice.figs[1]} class="bleed" /></div>
+<section class="wrap sect g voice" data-s="voice">
+  <div class="c4 mid"><Part s={voice} /></div>
+  <div class="c8"><Gallery figs={voice.figs} /></div>
 </section>
 
-<section class="full air">
+<section class="full air" data-s="first">
   <div class="wrap g">
     <div class="c7"><div class="airplot"><Scene id="airflow" /></div></div>
     <div class="c5 mid"><Part s={first} /></div>
@@ -58,7 +54,6 @@ const helps = [['Laptop', 'Wi-Fi'], ['Touch screen', 'SPI'], ['Microphone', 'I²
 </section>
 
 <style>
-  .photos { padding-top: clamp(40px, 5vw, 72px); row-gap: clamp(32px, 5vw, 72px); }
   .big { font-size: clamp(32px, 4vw, 54px); letter-spacing: -0.022em; line-height: 1.04; }
   .chips { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(190px, 1.1fr) minmax(150px, 0.8fr) minmax(190px, 1.1fr) minmax(130px, 1fr); align-items: stretch; margin-top: 40px; }
   .chips ul { list-style: none; margin: 0; padding: 0; display: grid; }

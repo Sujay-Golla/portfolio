@@ -3,6 +3,7 @@ import Cover from '../components/Cover.astro';
 import Scene from '../components/Scene.astro';
 import Part from '../components/Part.astro';
 import Fig from '../components/Fig.astro';
+import Gallery from '../components/Gallery.astro';
 const { p, s } = Astro.props;
 const open = s();
 const motors = s('Choosing the motors');
@@ -18,7 +19,7 @@ const joints = [
   ['pitch', 'Wrist pitch', 'Tips the nozzle to meet the surface.', [['Drive', 'NEMA 23, direct'], ['Axis', 'Y, ±90°'], ['Steps per degree', '8.89']]],
 ];
 const sliders = [['Base', -140, 140], ['Shoulder', -30, 85], ['Elbow', -35, 95], ['Wrist roll', -170, 170], ['Wrist pitch', -85, 85]];
-const prose = marlin.html.replace(/<table>[\s\S]*?<\/table>/, '');
+const prose = marlin.html.replace(/<table[ >][\s\S]*?<\/table>/, '');
 ---
 <Cover p={p}>
   <div class="controls"><div class="modes">
@@ -27,12 +28,12 @@ const prose = marlin.html.replace(/<table>[\s\S]*?<\/table>/, '');
   </div><p class="soft small">The model is our CAD. The print is a simulation.</p></div>
 </Cover>
 
-<section class="wrap sect g">
+<section class="wrap sect g" data-s="opening">
   <div class="c5 low"><Part s={open} big /></div>
-  <div class="c7"><Fig html={open.figs[0]} class="bleed wide" /></div>
+  <div class="c7"><Fig html={open.figs[0]} class="wide" /></div>
 </section>
 
-<section class="walk">
+<section class="walk" data-s="motors">
   <Scene id="dume" name="dume-joints" view="joints" />
   <div class="steps wrap">
     <div data-step="all"><h2 set:html={motors.title} /><div class="prose" set:html={motors.html} /></div>
@@ -45,12 +46,9 @@ const prose = marlin.html.replace(/<table>[\s\S]*?<\/table>/, '');
   </div>
 </section>
 
-<section class="wrap sect g parts">
-  <div class="c4"><Fig html={motors.figs[0]} class="ex" /></div>
-  <div class="c8 low"><Fig html={motors.figs[1]} class="bleed" /></div>
-</section>
+<section class="wrap sect" data-s="motors-pictures"><Gallery figs={motors.figs} /></section>
 
-<section class="full marlin" data-scene-root>
+<section class="full marlin" data-scene-root data-s="marlin">
   <div class="wrap g">
     <div class="c5"><Part s={{ ...marlin, html: prose }} /></div>
     <pre class="c7 code low">{`// Joint space: X/Y/Z/A are degrees
@@ -67,13 +65,12 @@ const prose = marlin.html.replace(/<table>[\s\S]*?<\/table>/, '');
   </div>
 </section>
 
-<section class="wrap sect g">
+<section class="wrap sect g" data-s="wrong">
   <div class="c5"><Part s={wrong} /></div>
   <div class="c5 f8"><Part s={next} /></div>
 </section>
 
 <style>
-  .parts :global(.ex img) { max-height: 760px; width: auto; margin-inline: auto; }
   .marlin .code { font-size: clamp(13px, 1.05vw, 15px); }
   .arm { height: clamp(380px, 46vw, 640px); }
   .arm :global(.scene) { height: 100%; }

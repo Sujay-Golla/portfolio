@@ -3,22 +3,22 @@ import Cover from '../components/Cover.astro';
 import Scene from '../components/Scene.astro';
 import Part from '../components/Part.astro';
 import Fig from '../components/Fig.astro';
-import { url } from '../lib.js';
+import { url, at } from '../lib.js';
 const { p, s } = Astro.props;
 const open = s();
 const course = s('The course');
 const steer = s('Steering by color');
 ---
-<Cover p={p}><img slot="media" class="cover-photo" src={url(p.data.cover)} alt={p.data.coverAlt} /></Cover>
+<Cover p={p}><img slot="media" class="cover-photo" src={url(p.data.cover)} alt={p.data.coverAlt} {...at(p, 'cover')} /></Cover>
 
-<section class="wrap sect g"><div class="c8"><Part s={open} big /></div></section>
+<section class="wrap sect g" data-s="opening"><div class="c8"><Part s={open} big /></div></section>
 
-<section class="wrap sect g">
+<section class="wrap sect g" data-s="course">
   <div class="c5 stick"><Part s={course} /></div>
   <div class="c6 f7"><div class="courseplot"><Scene id="course" /></div></div>
 </section>
 
-<section class="full">
+<section class="full" data-s="steer">
   <div class="wrap g">
     <div class="c4"><Fig html={open.figs[0]} class="tall" /></div>
     <div class="c7 f6 stack low">

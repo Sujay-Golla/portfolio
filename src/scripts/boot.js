@@ -1,4 +1,5 @@
 import { simple, quality } from './quality.js';
+import { token } from './admin/token.js';
 
 // Scenes load just before they scroll into view and stop drawing when they leave it.
 const scenes = import.meta.glob('./scenes/*.js');
@@ -51,3 +52,6 @@ for (const v of document.querySelectorAll('video[data-loop]')) {
   if (still) { v.controls = true; continue; }
   new IntersectionObserver(([e]) => { e.isIntersecting ? v.play().catch(() => {}) : v.pause(); }, { threshold: 0.25 }).observe(v);
 }
+
+// Signed in on the admin page: offer to edit this page. Visitors never download any of it.
+if (token.get() && document.getElementById('page-source')) import('./edit/live.js').then((m) => m.offer());

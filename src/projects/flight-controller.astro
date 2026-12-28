@@ -3,6 +3,7 @@ import Cover from '../components/Cover.astro';
 import Controls from '../components/Controls.astro';
 import Part from '../components/Part.astro';
 import Fig from '../components/Fig.astro';
+import Gallery from '../components/Gallery.astro';
 import { url } from '../lib.js';
 const { p, s } = Astro.props;
 const open = s();
@@ -12,33 +13,33 @@ const layers = [['CuTop', 'Top', 'Parts, RF and short signals', '#d98b4a'], ['Cu
 // Where each finding sits, from the KiCad file, in the order of the table in the Markdown.
 const spots = [[168.4, 68.7], [181.9, 89.5], [172.3, 100.25], [166.7, 60.5], [153.5, 86.5], [153.5, 55.65], [183.5, 82.5]];
 const place = ([x, y]) => `left:${(((x - 121.475) / 66.05) * 100).toFixed(1)}%;top:${(((y - 48.975) / 71.05) * 100).toFixed(1)}%`;
-const rows = [...rev.html.matchAll(/<tr>\s*<td>([\s\S]*?)<\/td>\s*<td>([\s\S]*?)<\/td>/g)].map((m) => [m[1], m[2]]);
-const rest = rev.html.replace(/<table>[\s\S]*?<\/table>/, '');
+const rows = [...rev.html.matchAll(/<tr>\s*<td(?: data-cell=\"([^\"]*)\")?[^>]*>([\s\S]*?)<\/td>\s*<td(?: data-cell=\"([^\"]*)\")?[^>]*>([\s\S]*?)<\/td>/g)].map((m) => [[m[1], m[2]], [m[3], m[4]]]);
+const rest = rev.html.replace(/<table[ >][\s\S]*?<\/table>/, '');
 ---
 <Cover p={p}><Controls id="fc" /></Cover>
 
-<section class="wrap sect g">
+<section class="wrap sect g" data-s="opening">
   <div class="c7"><Part s={open} big /></div>
 </section>
 
-<section class="full stackup">
+<section class="full stackup" data-s="stackup">
   <div class="wrap">
     <div class="sheets">
       {layers.map(([f, name, what, c]) => (
-        <figure><div class="sheet" style={`--c:${c};--m:url(${url(`/pcb/${f}.webp`)})`} role="img" aria-label={`Copper on the ${name.toLowerCase()} layer`}></div><figcaption><strong>{name}</strong>{what}</figcaption></figure>
+        <figure><div class="sheet" style={`--c:${c};--m:url(${url(`/pcb/${f}.webp`)})`} role="img" aria-label={`Copper on the ${name.toLowerCase()} layer`}></div><figcaption><strong>{name}</strong><span>{what}</span></figcaption></figure>
       ))}
     </div>
   </div>
 </section>
 
-<section class="pairshot"><Fig html={open.figs[0]} /></section>
+<section class="pairshot" data-s="opening-2"><Fig html={open.figs[0]} /></section>
 
-<section class="wrap sect g">
-  <div class="c5 stick"><Part s={up} /></div>
-  <div class="c6 f7 stack shots">{up.figs.map((f) => <Fig html={f} class="bleed" />)}</div>
+<section class="wrap sect g" data-s="up">
+  <div class="c8"><Part s={up} /></div>
 </section>
+<section class="wrap figs" data-s="up-pictures"><Gallery figs={up.figs} /></section>
 
-<section class="full" data-findings>
+<section class="full" data-findings data-s="rev">
   <div class="wrap g">
     <h2 class="big" set:html={rev.title} />
     <div class="c5 stick">
@@ -49,7 +50,7 @@ const rest = rev.html.replace(/<table>[\s\S]*?<\/table>/, '');
       </div>
     </div>
     <div class="c7">
-      <ol class="finds">{rows.map(([a, b], i) => <li data-find={i}><h3 set:html={a} /><p set:html={b} /></li>)}</ol>
+      <ol class="finds">{rows.map(([a, b], i) => <li data-find={i}><h3 data-cell={a[0]} set:html={a[1]} /><p data-cell={b[0]} set:html={b[1]} /></li>)}</ol>
       <div class="prose" set:html={rest} />
     </div>
   </div>

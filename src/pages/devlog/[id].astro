@@ -1,11 +1,12 @@
 ---
 import Page from '../../layouts/Page.astro';
+import '../../styles/project.css';
 import Log from '../../components/Log.astro';
-import { devlog, url } from '../../lib.js';
-export const getStaticPaths = async () => (await devlog()).map((l) => ({ params: { id: l.id }, props: { l } }));
+import { everyDevlog, url } from '../../lib.js';
+export const getStaticPaths = async () => (await everyDevlog()).map((l) => ({ params: { id: l.id }, props: { l } }));
 const { l } = Astro.props;
 ---
-<Page title={l.data.title} image={l.data.images[0]?.src} active="Devlog">
-  <div class="wrap head"><Log l={l} single /></div>
+<Page title={l.data.title} image={l.data.images[0]?.src} active="Devlog" noindex={l.data.draft}>
+  <div class="wrap head" data-s="entry"><Log l={l} single /></div>
   <p class="wrap"><a href={url('/devlog/')}>All entries</a></p>
 </Page>

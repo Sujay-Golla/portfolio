@@ -7,9 +7,10 @@
 .cover-in { z-index: 1; }
 .cover-in { position: relative; min-height: clamp(600px, 100svh, 980px); display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 .cover h1 { grid-area: 1 / 1; align-self: start; width: 100%; line-height: 0.94; letter-spacing: -0.035em; font-stretch: 116%; font-weight: 640; padding-top: 82px; }
-.cover h1.xl { font-size: clamp(56px, 15.5vw, 252px); }
-.cover h1.l { font-size: clamp(50px, 11vw, 184px); }
-.cover h1.m { font-size: clamp(44px, 8vw, 132px); max-width: min(100%, 12em); margin-left: max(0px, calc((100% - var(--max) - 2 * var(--gutter)) / 2)); }
+.cover h1 { --room: calc(min(100vw, var(--max) + 2 * var(--gutter)) - 2 * var(--gutter)); }
+.cover h1.xl { font-size: min(clamp(56px, 15.5vw, 252px), calc(var(--room) / var(--fit))); }
+.cover h1.l { font-size: min(clamp(50px, 11vw, 184px), calc(var(--room) / var(--fit))); }
+.cover h1.m { font-size: min(clamp(44px, 8vw, 132px), calc(var(--room) / var(--fit))); max-width: min(100%, 12em); margin-left: max(0px, calc((100% - var(--max) - 2 * var(--gutter)) / 2)); }
 /* The model stands in front of the title. */
 .cover .scene { grid-area: 1 / 1 / 3 / 1; z-index: 1; min-height: 0; }
 .cover .poster { object-position: right center; }
@@ -30,11 +31,11 @@
   .cover.under .cover-in { grid-template-rows: auto minmax(340px, 1fr) auto; }
   .cover.under .scene { grid-area: 2 / 1; }
   .cover.under .cover-foot { grid-row: 3; padding-top: 24px; }
-  .cover.side h1 { padding-right: 50%; width: 100%; margin-inline: auto; max-width: calc(var(--max) + 2 * var(--gutter)); font-size: clamp(44px, 6.1vw, 96px); }
-  .cover.side h1.m { font-size: clamp(40px, 5.1vw, 80px); }
+  .cover.side h1 { padding-right: min(50%, calc(var(--max) / 2 + var(--gutter))); width: 100%; margin-inline: auto; max-width: calc(var(--max) + 2 * var(--gutter)); font-size: min(clamp(40px, 6.1vw, 96px), calc((var(--room) / 2 - 16px) / var(--fit))); }
+  .cover.side h1.m { font-size: min(clamp(36px, 5.1vw, 80px), calc((var(--room) / 2 - 16px) / var(--fit))); }
   .cover.side .scene { margin-bottom: 32px; }
-  .cover.side .cover-foot { padding-right: 52%; display: grid; justify-content: start; }
-  .cover.side .scene, .cover.side .beside { grid-area: 1 / 1 / 3 / 1; justify-self: end; width: 50%; margin-right: max(0px, calc((100% - var(--max) - 2 * var(--gutter)) / 2)); }
+  .cover.side .cover-foot { padding-right: calc(min(50%, calc(var(--max) / 2 + var(--gutter))) + 24px); display: grid; justify-content: start; }
+  .cover.side .scene, .cover.side .beside { grid-area: 1 / 1 / 3 / 1; justify-self: end; width: min(50%, calc(var(--max) / 2 + var(--gutter))); margin-right: max(0px, calc((100% - var(--max) - 2 * var(--gutter)) / 2)); }
 }
 .nb { white-space: nowrap; }
 .beside { min-height: 0; overflow: hidden; }
@@ -43,6 +44,7 @@
 .beside :is(img, video) { width: 100%; height: 100%; object-fit: cover; }
 .cover:not(.nogl) .poster { opacity: 0; }
 .cover.nogl .poster { height: calc(100% - 170px); }
+@media (min-width: 901px) { .cover.nogl:not(.under, .side) .poster { top: 17%; height: calc(83% - 170px); left: auto; right: max(0px, calc((100% - var(--max)) / 2 - var(--gutter))); width: min(64%, 900px); } }
 /* Low graphics: a picture in place of the model, without the controls that only work on the model. */
 .nogl :is(.controls, [data-scroll-hint]) { display: none; }
 .simple .cover.tall { height: auto; }
@@ -71,9 +73,21 @@
 .shot { margin: 0; }
 .shot img, .shot video { width: 100%; }
 .shot.wide :is(img, video) { aspect-ratio: 16 / 9; object-fit: cover; }
-.shot.tall :is(img, video) { aspect-ratio: 3 / 4; object-fit: cover; }
-.shot.bleed { margin-right: min(calc(-1 * var(--gutter)), calc((100vw - var(--max)) / -2 + 8px)); }
-.shot.paper img { background: #fff; }
+.figs { padding-top: clamp(40px, 5vw, 72px); }
+
+/* Pictures side by side. Each takes width in proportion to its shape (--r), so a row lines up top and bottom whatever is
+   in it, and nothing is cropped. --w is the widest a row can be before its pictures get blurry or too tall. */
+.gal { display: grid; gap: clamp(28px, 3vw, 44px); }
+.gal-row { display: flex; align-items: flex-start; gap: 24px; max-width: var(--w); }
+.gal .shot { flex: var(--r) 1 0; min-width: 0; margin: 0; }
+.gal .shot :is(img, video) { width: 100%; height: auto; max-height: none; aspect-ratio: var(--r); object-fit: cover; background: var(--raise); }
+/* Drawings on white all sit on the same warm paper as the ones made for this site. */
+.mat { background: #f3efe6; isolation: isolate; }
+.gal .mat img, .mat img { background: none; mix-blend-mode: multiply; }
+@media (max-width: 700px) {
+  .gal-row { flex-direction: column; max-width: none; }
+  .gal .shot { flex: none; width: min(100%, calc(var(--r) * 78svh)); }
+}
 .full { background: var(--fill); margin-top: clamp(72px, 10vw, 150px); padding-block: clamp(56px, 7vw, 112px); }
 .full + .full { margin-top: 0; }
 .sect.g { padding-top: clamp(72px, 10vw, 150px); }
@@ -109,7 +123,7 @@
 .notes a:hover h3 { text-decoration: underline; }
 .notes img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; margin-bottom: 14px; background: #f3efe6; }
 .onward { display: block; position: relative; background: radial-gradient(ellipse 50% 120% at 76% 50%, color-mix(in srgb, var(--band) 42%, transparent), transparent 76%), var(--peg) center, #131418; margin-top: clamp(72px, 10vw, 150px); text-decoration: none; overflow: hidden; }
-.onward + *, .foot { margin-top: 0; }
+.onward + *, main:has(.onward) ~ .foot { margin-top: 0; }
 .onward .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 40px; min-height: 340px; }
 .onward h2 { font-size: clamp(34px, 4.7vw, 74px); letter-spacing: -0.03em; line-height: 0.98; margin-top: 8px; }
 .onward:hover h2 { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.12em; }
@@ -126,13 +140,15 @@
   .cover h1.m + .scene { margin-top: -6vw; }
   .cover .scene[data-scene='topics'] { height: 128vw; max-height: 760px; }
   .cover .poster { object-position: center; }
+  .cover.nogl .cover-in { display: block; }
+  .cover.nogl .scene { height: 88vw; max-height: 560px; margin: 0; }
+  .cover.nogl .poster { height: 100%; }
   .cover-foot { padding-block: 8px 28px; }
-  .cover.tall .cover-in { display: grid; padding-bottom: 8px; }
-  .cover.tall .scene { height: auto; max-height: none; margin: 0; }
+  .cover.tall:not(.nogl) .cover-in { display: grid; padding-bottom: 8px; }
+  .cover.tall:not(.nogl) .scene { height: auto; max-height: none; margin: 0; }
   .cover.media:has(.cover-photo) .cover-in { display: grid; min-height: 92svh; }
   .cover:is(.under, .side) .scene { margin-top: 12px; }
   .beside { height: 110vw; margin: 20px var(--gutter) 0; }
-  .shot.bleed { margin-right: 0; }
   .walk > .scene { height: 62svh; background: var(--fill); z-index: 1; }
   .walk > .steps { margin-top: 0; z-index: 0; }
   .steps > * { min-height: 58svh; justify-content: flex-start; padding-top: 24px; }
@@ -140,5 +156,23 @@
   .onward .wrap { grid-template-columns: minmax(0, 1fr); padding-block: 40px 0; gap: 8px; }
   .onward img { height: 240px; }
 }
-@media (prefers-reduced-motion: reduce) { .onward img { transition: none; } .cover.nogl .poster { height: calc(100% - 170px); }
-.cover .scene canvas { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .onward img { transition: none; } .cover .scene canvas { animation: none; } }
+
+/* Sections added on the site. src/scripts/edit/sections.js draws them. */
+.g > .gal, .g > .cols, .g > .figures, .g > .pairs, .g > .tube { grid-column: 1 / -1; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 40px clamp(24px, 4vw, 64px); }
+.cols .part h2 { font-size: clamp(26px, 2.5vw, 34px); margin-bottom: 12px; }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 36px clamp(24px, 4vw, 56px); }
+.figures .n { font-size: clamp(40px, 5vw, 76px); font-weight: 640; font-stretch: 112%; letter-spacing: -0.035em; line-height: 1.02; }
+.figures .soft { margin-top: 8px; }
+.steplist { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+.steplist li { position: relative; padding: 22px 0 22px 64px; border-top: 1px solid rgb(255 255 255 / 0.2); counter-increment: step; }
+.steplist li::before { content: counter(step); position: absolute; left: 0; top: 22px; font-size: 21px; line-height: 1.3; font-weight: 620; color: var(--soft); }
+.steplist .prose { margin-top: 6px; }
+.pairs > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 4px 48px; padding-block: 16px; border-top: 1px solid rgb(255 255 255 / 0.2); position: relative; }
+.pairs > div:last-child { border-bottom: 1px solid rgb(255 255 255 / 0.2); }
+.pairs dt { font-weight: 580; }
+.tube { max-width: 1040px; }
+.tube iframe, .tube .wait { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: var(--raise); }
+.added .code { align-self: start; }
+@media (max-width: 700px) { .pairs > div { grid-template-columns: minmax(0, 1fr); } .steplist li { padding-left: 40px; } }

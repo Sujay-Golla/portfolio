@@ -2,18 +2,18 @@
 import Cover from '../components/Cover.astro';
 import Part from '../components/Part.astro';
 import Fig from '../components/Fig.astro';
-import { url } from '../lib.js';
+import { url, at } from '../lib.js';
 const { p, s } = Astro.props;
 const open = s();
 const board = s('The control box');
 ---
 <Cover p={p} layout="side" scene={null}>
-  <div slot="media" class="beside"><video src={url(p.data.video)} poster={url(p.data.cover)} aria-label={p.data.videoAlt} data-loop muted loop playsinline preload="metadata"></video></div>
+  <div slot="media" class="beside"><video {...at(p, 'video')} src={url(p.data.video)} poster={url(p.data.cover)} aria-label={p.data.videoAlt} data-loop muted loop playsinline preload="metadata"></video></div>
 </Cover>
 
-<section class="wrap sect g"><div class="c8"><Part s={open} big /></div></section>
+<section class="wrap sect g" data-s="opening"><div class="c8"><Part s={open} big /></div></section>
 
-<section class="full on-dark">
+<section class="full on-dark" data-s="board">
   <div class="wrap g">
     <div class="c7"><Fig html={board.figs[0]} /></div>
     <div class="c4 f9 low"><Part s={board} /></div>

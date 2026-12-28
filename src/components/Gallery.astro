@@ -1,0 +1,6 @@
+---
+// Pictures side by side at the same height. Takes the `figs` of one or more sections.
+import { gallery } from '../scripts/edit/sections.js';
+const figs = Astro.props.figs.flat().filter(Boolean);
+---
+{figs.length > 0 && <Fragment set:html={gallery(figs)} />}

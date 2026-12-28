@@ -10,14 +10,14 @@ const drop = s('Never losing a drop');
 ---
 <Cover p={p} scene="matrix"><Controls id="fluid" /></Cover>
 
-<section class="wrap sect g"><div class="c8"><Part s={open} big /></div></section>
+<section class="wrap sect g" data-s="opening"><div class="c8"><Part s={open} big /></div></section>
 
-<section class="wrap sect g">
+<section class="wrap sect g" data-s="all">
   <div class="c4 mid"><Part s={all}><p class="small soft">Slowed down. On the board each block is one clock cycle.</p></Part></div>
   <div class="c7 f6"><div class="flowplot"><Scene id="flows" /></div></div>
 </section>
 
-<section class="full">
+<section class="full" data-s="drop">
   <div class="wrap g">
     <div class="c5"><Part s={drop} /></div>
     <pre class="c7 code low"><i>// physics_engine.sv, one of 56 vertical edges</i>{`

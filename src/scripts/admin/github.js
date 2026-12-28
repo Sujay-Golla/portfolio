@@ -21,14 +21,18 @@ export function github({ owner, name, branch }, token) {
       if (!info.permissions?.push) throw new Error('This token can read the repository but not write to it.');
       return user.login;
     },
-    async list() {
-      const { tree } = await call(`${repo}/git/trees/${branch}?recursive=1`);
-      return tree.filter((f) => /^src\/content\/(projects|devlog)\/[^/]+\.md$/.test(f.path));
+    /** Every file on the branch: path to version. */
+    async files(at = branch) {
+      const { tree } = await call(`${repo}/git/trees/${at}?recursive=1`);
+      return new Map(tree.filter((f) => f.type === 'blob').map((f) => [f.path, f.sha]));
     },
-    read: async (file) => decode((await call(`${repo}/git/blobs/${file.sha}`)).content),
-    /** Saves all files in one commit. `files` is [{ path, text }] or [{ path, base64 }]. */
-    async save(files, message) {
+    read: async (sha) => decode((await call(`${repo}/git/blobs/${sha}`)).content),
+    /** Saves all files in one commit and returns their new versions. `files` is [{ path, text }] or [{ path, base64 }].
+     *  `known` is the version of each file you started from. If one has changed since, nothing is saved. */
+    async save(files, message, known = {}) {
       const head = (await call(`${repo}/git/ref/heads/${branch}`)).object.sha;
+      const now = await this.files(head);
+      for (const [path, sha] of Object.entries(known)) if ((now.get(path) ?? null) !== sha) throw new Error('This page was changed somewhere else since you opened it, so nothing was published. Copy the text you want to keep, reload the page and put it back in.');
       const base = (await call(`${repo}/git/commits/${head}`)).tree.sha;
       const tree = await Promise.all(files.map(async (f) => {
         const blob = await call(`${repo}/git/blobs`, 'POST', f.base64 ? { content: f.base64, encoding: 'base64' } : { content: f.text, encoding: 'utf-8' });
@@ -37,7 +41,7 @@ export function github({ owner, name, branch }, token) {
       const made = await call(`${repo}/git/trees`, 'POST', { base_tree: base, tree });
       const commit = await call(`${repo}/git/commits`, 'POST', { message, tree: made.sha, parents: [head] });
       await call(`${repo}/git/refs/heads/${branch}`, 'PATCH', { sha: commit.sha, force: false });
-      return commit.sha;
+      return Object.fromEntries(tree.map((f) => [f.path, f.sha]));
     },
   };
 }

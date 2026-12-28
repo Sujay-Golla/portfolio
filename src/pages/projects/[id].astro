@@ -3,18 +3,18 @@ import Page from '../../layouts/Page.astro';
 import After from '../../components/After.astro';
 import Plain from '../../components/Plain.astro';
 import '../../styles/project.css';
-import { projects, sections } from '../../lib.js';
+import { everyProject, projects, sections } from '../../lib.js';
 // A project with a file of the same name in src/projects gets that layout. Any other project uses Plain.
 const layouts = import.meta.glob('../../projects/*.astro', { eager: true });
 export async function getStaticPaths() {
-  const all = await projects();
-  return all.map((p, i) => ({ params: { id: p.id }, props: { p, next: all[(i + 1) % all.length] } }));
+  const shown = await projects();
+  return (await everyProject()).map((p) => ({ params: { id: p.id }, props: { p, next: shown[(shown.findIndex((x) => x.id === p.id) + 1) % shown.length] } }));
 }
 const { p, next } = Astro.props;
 const d = p.data;
 const s = sections(p);
 const Layout = layouts[`../../projects/${p.id}.astro`]?.default ?? Plain;
 ---
-<Page title={d.title} description={d.summary} image={d.cover ?? undefined} active="Work" band={d.band}>
+<Page title={d.title} description={d.summary} image={d.cover ?? undefined} active="Work" band={d.band} noindex={d.draft}>
   <article class="project" style={`--band:${d.band}`}><Layout p={p} s={s} /><After p={p} next={next} s={s} /></article>
 </Page>

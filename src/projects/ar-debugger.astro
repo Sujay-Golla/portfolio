@@ -11,12 +11,12 @@ const fields = [['X', 4], ['Y', 4], ['Speed', 4], ['CRC', 2]];
 ---
 <Cover p={p} scene="bench"><p class="soft small">A model of the idea, with made-up readings on the panels.</p></Cover>
 
-<section class="wrap sect g">
+<section class="wrap sect g" data-s="opening">
   <div class="c7"><Part s={open} big /></div>
   <div class="c4 f8 low"><Part s={head} /></div>
 </section>
 
-<section class="full packet" data-scene-root>
+<section class="full packet" data-scene-root data-s="ardb">
   <div class="wrap g">
     <div class="wave"><Scene id="ardb" /></div>
     <div class="bytes" role="img" aria-label="The fourteen bytes of one packet">
@@ -30,7 +30,7 @@ const fields = [['X', 4], ['Y', 4], ['Speed', 4], ['CRC', 2]];
   </div>
 </section>
 
-<section class="wrap sect g">
+<section class="wrap sect g" data-s="device">
   <div class="c5"><Part s={{ ...device, html: paras.join('') }} /></div>
   <pre class="c7 code">{`void setup() {
   `}<i>// a topic is a name and a type</i>{`
