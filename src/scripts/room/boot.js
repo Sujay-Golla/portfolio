@@ -8,10 +8,15 @@ import { standIn } from './stand-in.js';
 const root = document.querySelector('[data-room]');
 const host = root?.querySelector('[data-gl]');
 
+// A phone that couldn't keep up with the room gets the pictures for a day, instead of finding out again on every visit.
+const checking = new URLSearchParams(location.search).has('numbers');
+const DAY = 864e5;
+let slow = false;
+try { slow = !checking && Date.now() - (localStorage.getItem('room-slow') ?? 0) < DAY; } catch { /* private window */ }
+
 if (root && host && !simple) {
-  const code = import('./index.js'); // before the bulk of the files, or it would wait in line behind them
-  ahead(FIRST);
-  ahead(SOON, 'low');
+  const code = slow ? null : import('./index.js'); // before the bulk of the files, or it would wait in line behind them
+  if (!slow) { ahead(FIRST); ahead(SOON, 'low'); }
   let els;
   let names;
   const read = () => {
@@ -49,6 +54,7 @@ if (root && host && !simple) {
   let hidden = -1e9;
   document.addEventListener('visibilitychange', () => { hidden = performance.now(); });
   host.addEventListener('webglcontextlost', () => {
+    if (slow) return;
     root.classList.remove('ready');
     stage?.stop();
     sync();
@@ -65,6 +71,15 @@ if (root && host && !simple) {
     setTimeout(again, 1500);
   }, true);
 
+  /** Pictures from here on. They zoom in as the page is scrolled, and there is nothing to play with. */
+  const onlyPictures = () => {
+    slow = true;
+    root.classList.add('pictures');
+    root.classList.remove('ready');
+    sync();
+  };
+  if (slow) onlyPictures();
+
   const goTo = (id) => {
     const el = els.find((e) => e.dataset.stop === id);
     if (!el) return;
@@ -77,9 +92,17 @@ if (root && host && !simple) {
     inspect.querySelector('[data-flip]').textContent = back ? 'Show the front' : 'Flip it over';
   };
 
-  code.then(({ default: room }) => room(host, {
+  code?.then(({ default: room }) => room(host, {
     stops: list,
     onReady: connect,
+    onSlow() {
+      if (slow || checking) return;
+      try { localStorage.setItem('room-slow', Date.now()); } catch { /* private window */ }
+      stage.stop();
+      stage.letGo();
+      onlyPictures();
+      setTimeout(() => stage.renderer.forceContextLoss(), 1500); // gives the memory back, once the picture is up
+    },
     onApart(v) { const b = root.querySelector('[data-apart]'); if (b) b.textContent = v ? 'Put it back together' : 'Take it apart'; },
     onPick: goTo,
     onHover(id, x, y) {
@@ -122,7 +145,7 @@ if (root && host && !simple) {
     let hide = null;
     const numbers = async () => { if (hide) { hide(); hide = null; } else { const { stats } = await import('./stats.js'); hide ??= stats(s); } };
     addEventListener('keydown', (e) => { if (e.key === 'P' && e.shiftKey && !e.ctrlKey && !e.metaKey) numbers(); });
-    if (new URLSearchParams(location.search).has('numbers')) numbers();
+    if (checking) numbers().then(() => hide.test());
 
     root.addEventListener('click', (e) => {
       const b = e.target.closest('button');

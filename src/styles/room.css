@@ -64,6 +64,9 @@
 .holding .gl canvas { cursor: grab !important; touch-action: none; }
 .holding .stops { opacity: 0.12; transition: opacity 0.3s; }
 
+/* A phone that is too slow for the room shows pictures of it instead, so there is nothing to switch on or pick up. */
+.pictures :is(.lights, [data-apart], [data-hold]) { display: none; }
+
 /* Low graphics: the picture of the bench, then each project on its own piece of pegboard, lit in its own colour. */
 html.simple :is(.in-3d, .stop:not(.hero), .gl, .shade, .lights, .tip, .inspect), html:not(.simple) .in-simple { display: none; }
 .simple .view { position: absolute; inset: 0; height: auto; }

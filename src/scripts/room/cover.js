@@ -33,13 +33,10 @@ const blur = plate({ tFrom: { value: null }, way: { value: new THREE.Vector2() }
 export function cover(renderer, light, reach) {
   const [a, b] = [0, 1].map(() => new THREE.WebGLRenderTarget(SIZE, SIZE, { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false }));
   const gl = renderer.getContext();
-  /** Reads plain distances out of a texture that is otherwise only good for comparing with. */
-  const plain = (texture, on) => {
-    renderer.state.activeTexture(gl.TEXTURE0);
-    renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(texture).__webglTexture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, on ? gl.NONE : gl.COMPARE_REF_TO_TEXTURE);
-    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, on ? gl.NEAREST : gl.LINEAR);
-  };
+  // Reads plain distances out of a texture that is otherwise only good for comparing with. The texture itself stays as it is,
+  // because changing one that is in use can make a phone wait, or copy it.
+  const plain = gl.createSampler();
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.samplerParameteri(plain, k, gl.NEAREST);
   const draw = (quad, to) => { renderer.setRenderTarget(to); quad.render(renderer); };
   return {
     texture: { value: a.texture },
@@ -52,9 +49,9 @@ export function cover(renderer, light, reach) {
       u.tDepth.value = depth;
       u.near.value = light.shadow.camera.near;
       u.far.value = light.shadow.camera.far;
-      plain(depth, true);
+      gl.bindSampler(0, plain); // the only texture of that pass is in the first place
       draw(gather, a);
-      plain(depth, false);
+      gl.bindSampler(0, null);
       for (const [from, to, x] of [[a, b, 1], [b, a, 0]]) {
         blur.material.uniforms.tFrom.value = from.texture;
         blur.material.uniforms.way.value.set(x, 1 - x).multiplyScalar(reach / 2);

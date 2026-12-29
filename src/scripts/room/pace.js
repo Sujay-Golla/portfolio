@@ -23,7 +23,8 @@ export function guess(name, coarse) {
   return 1;
 }
 
-export function pace(renderer, { coarse, change }) {
+/** `give` is called when a phone can't keep up whatever is left out. */
+export function pace(renderer, { coarse, change, give }) {
   const gl = renderer.getContext();
   const clock = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   const name = cardName(gl);
@@ -57,16 +58,21 @@ export function pace(renderer, { coarse, change }) {
   let calm = 0;
   let [tried, blamed] = [null, false];
   const judge = (ms) => {
-    if (!watching || pinned || ms > (coarse ? 1000 : 250)) return; // longer than that is a page that was away
+    if (!watching || pinned || ms > (coarse ? 3000 : 250)) return; // longer than that is a page that was away
     if (rhythm.resting) { sum = n = 0; return; }
     sum += ms;
-    if (++n < 60 && (n < 8 || sum < 2500)) return; // no need to sit through sixty slow ones
+    if (++n < 60 && (n < 5 || sum < 2000)) return; // no need to sit through sixty slow ones
     const mean = sum / n;
     sum = n = 0;
     // When every picture is slow, their rate looks like the screen's own. No phone's screen is slower than 60 Hz, unless it
     // is saving its battery, which shows below when less to draw changes nothing.
     const target = coarse ? Math.min(rhythm.target, 1000 / 60) : rhythm.target;
     const late = mean > Math.max(target * 1.3, 21);
+    // Ten pictures a second or fewer: no time for small steps.
+    if (coarse && mean > 100) {
+      if (tier || ease > EASIEST) { tried = { mean, tier, ease }; best = 0; ease = EASIEST; step(0); } else give?.();
+      return;
+    }
     // Phones slow their cards down to save power, and some clocks leave out half of the work. When pictures come late and the
     // card says it is hardly busy, the clock is no help.
     const unsure = coarse && late && load !== null && load < target * 0.8;

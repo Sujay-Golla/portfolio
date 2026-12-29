@@ -1,5 +1,5 @@
 // Upright phones take a while to get the room going, and can run out of memory for it. Until it moves, and again if the browser
-// drops it, a picture of each project stands in and zooms in as the page is scrolled. tools/room/stills.mjs makes the pictures.
+// drops it or it turns out too slow, a picture of each project stands in and zooms in as the page is scrolled. tools/room/stills.mjs makes the pictures.
 import { asset } from '../math.js';
 
 export function standIn(after) {

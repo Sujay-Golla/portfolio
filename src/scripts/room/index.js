@@ -68,7 +68,7 @@ const HIT = {
   lamp: [[LAMP[0] + 60, 420, LAMP[2] + 90], [230, 420, 260]],
 };
 
-export default async function room(host, { stops, onPick, onHover, onInspect, onFlip, onApart, onReady }) {
+export default async function room(host, { stops, onPick, onHover, onInspect, onFlip, onApart, onReady, onSlow }) {
   const coarse = matchMedia('(pointer: coarse)').matches;
   /** When each step of the start was done, in milliseconds since the page was opened. */
   const marks = {};
@@ -83,6 +83,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   let busy = false; // while other shaders are being made, the last picture stays up
   const speed = pace(renderer, {
     coarse,
+    give: () => onSlow?.(),
     async change() {
       if (busy) return;
       while (shown && effort(scene, quick())) { busy = true; await warmUp(scene); busy = false; }
@@ -519,7 +520,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     get held() { return inHand?.id ?? null; },
     get flipped() { return grab.flipped; },
     get tier() { return speed.tier; },
-    speed, finish, marks,
+    speed, finish, marks, covers,
     setTier(v) { speed.pin(v); },
     takeApart(v = !M.koganeee?.apart) { choice = v; if (reduced.matches) { stay = 9; render(0); } },
     /** Another role's page has the same projects in a different order. */
@@ -531,7 +532,7 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
     setLamp(v) { lightsOn = v; },
     pointer, render,
     /** Safe to call again: if the browser dropped our frames while the page was hidden, this picks them up. */
-    start() { const t = performance.now(); if (running && t - alive < 600) return; cancelAnimationFrame(raf); running = true; alive = prev = t; raf = requestAnimationFrame(tick); },
+    start() { const t = performance.now(); if (running && t - alive < 3000) return; cancelAnimationFrame(raf); running = true; alive = prev = t; raf = requestAnimationFrame(tick); },
     stop() { running = false; cancelAnimationFrame(raf); },
   };
   /** Compiles what is new in the background, for the picture it will be drawn into, so that no frame has to wait for it. */

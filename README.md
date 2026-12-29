@@ -54,7 +54,7 @@ The site icon is drawn by `tools/icon.py`. `favicon.ico` and `apple-touch-icon.p
 
 Until the room can move, an upright phone shows a picture of each project from `public/room/still`, and `stand-in.js` zooms them in as you scroll. After changing the look of the room or a camera position, run `node tools/room/stills.mjs` to take them again.
 
-If a phone runs short of memory, its browser takes the room away. `boot.js` then shows the pictures, starts the page afresh with the least detail, and after the third time in one visit switches to the plain page.
+If a phone runs short of memory, its browser takes the room away. `boot.js` then shows the pictures, starts the page afresh with the least detail, and after the third time in one visit switches to the plain page. A phone that stays under ten pictures a second with the least detail gets the pictures instead of the room for a day; picking Low and then High tries again.
 
 ### How it stays fast
 
@@ -67,7 +67,7 @@ If a phone runs short of memory, its browser takes the room away. `boot.js` then
 - Phones never go above level 1. Held upright, they draw only the upper two thirds of the room, because the rest is behind the text (`cut` in `index.js`), and they let go of each picture once the graphics card has it.
 - The reflections for every roughness are in `public/room/light/cubes.webp`, made by `tools/room/cubes.mjs`.
 
-Press Shift+P on the home page, or open it with `?numbers` at the end of the address on a phone, to see the numbers: the graphics card, pictures per second, milliseconds per picture for each step, and when each part of the start was done.
+Press Shift+P on the home page, or open it with `?numbers` at the end of the address on a phone, to see the numbers: the graphics card, pictures per second, milliseconds per picture for each step, and when each part of the start was done. With `?numbers`, the room also stops for up to a minute and times its parts and every single thing in it, so that a screenshot from a phone tells what is slow there.
 
 ### High and low graphics
 
