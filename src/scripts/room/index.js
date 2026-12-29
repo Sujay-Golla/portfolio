@@ -624,12 +624,14 @@ export default async function room(host, { stops, onPick, onHover, onInspect, on
   ahead([...still.finer(...finest), ...wanted()]);
   await rest;
   mark('complete');
-  speed.watch();
+  // The larger pictures can hold a phone up for a moment. That says nothing about how it does afterwards.
+  if (coarse) setTimeout(() => speed.watch(), 5000); else speed.watch();
   const photos = Promise.all([...area.querySelectorAll('[data-shot]')].map((el) => picture(el.dataset.shot).ready.catch(() => null))).then((all) => { pics = all; });
   if (quick()) await lighten().catch((e) => console.warn('The shapes stay as they are', e));
   await Promise.all([still.refine(...finest).catch(() => {}), sharpen(renderer), photos]);
   mark('fine');
   stage.complete = true;
+  if (coarse) speed.watch();
   if (!running) render(0);
   return stage;
 }

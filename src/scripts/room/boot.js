@@ -12,7 +12,7 @@ const host = root?.querySelector('[data-gl]');
 const checking = new URLSearchParams(location.search).has('numbers');
 const DAY = 864e5;
 let slow = false;
-try { slow = !checking && Date.now() - (localStorage.getItem('room-slow') ?? 0) < DAY; } catch { /* private window */ }
+try { slow = !checking && Date.now() - (localStorage.getItem('room-late') ?? 0) < DAY; } catch { /* private window */ }
 
 if (root && host && !simple) {
   const code = slow ? null : import('./index.js'); // before the bulk of the files, or it would wait in line behind them
@@ -97,7 +97,7 @@ if (root && host && !simple) {
     onReady: connect,
     onSlow() {
       if (slow || checking) return;
-      try { localStorage.setItem('room-slow', Date.now()); } catch { /* private window */ }
+      try { localStorage.setItem('room-late', Date.now()); } catch { /* private window */ }
       stage.stop();
       stage.letGo();
       onlyPictures();

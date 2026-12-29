@@ -20,6 +20,8 @@ export function stats(stage) {
   let cpu = 0;
   let since = performance.now();
   let begun = 0;
+  let last = 0;
+  let gaps = []; // between pictures, for the last ten seconds
   const ask = (name, draw) => {
     if (!clock || STEPS[turn % STEPS.length] !== name || asked.length > 8) { draw(); return; }
     const q = gl.createQuery();
@@ -46,11 +48,13 @@ export function stats(stage) {
     const rate = (frames * 1000) / (now - since);
     const files = performance.getEntriesByType('resource');
     const size = files.reduce((n, f) => n + (f.encodedBodySize || 0), 0) / 1e6;
+    gaps = gaps.filter(([t]) => now - t < 1e4);
     const total = STEPS.reduce((n, s) => n + (cost[s] ?? 0), 0);
     box.textContent = [
       speed.name.replace(/^ANGLE \((.*)\)$/, '$1'),
       line('Level', `${speed.tier} of 3, ${renderer.domElement.width} x ${renderer.domElement.height}`),
       line('Pictures', `${rate.toFixed(0)} a second (screen ${speed.screen.toFixed(0)} Hz)`),
+      line('Longest wait', `${Math.max(0, ...gaps.map(([, ms]) => ms)).toFixed(0)} ms in the last 10 s`),
       line('Processor', `${(cpu / Math.max(1, frames)).toFixed(1)} ms a picture`),
       clock ? line('Graphics card', `${total.toFixed(2)} ms a picture, ${((total * rate) / 10).toFixed(0)}% busy`) : 'This browser does not time the graphics card',
       ...(clock ? STEPS.filter((s) => cost[s] !== undefined).map((s) => line(`  ${s}`, `${cost[s].toFixed(2)} ms`)) : []),
@@ -66,7 +70,7 @@ export function stats(stage) {
 
   const { begin, end } = speed;
   renderer.info.autoReset = false;
-  speed.begin = () => { begun = performance.now(); renderer.info.reset(); };
+  speed.begin = () => { begun = performance.now(); if (last) gaps.push([begun, begun - last]); last = begun; renderer.info.reset(); };
   speed.end = () => { frames++; cpu += performance.now() - begun; turn++; collect(); };
   finish.meter = ask;
   const timer = setInterval(show, 500);
@@ -83,6 +87,8 @@ export function stats(stage) {
     found = ['Testing, please wait ...'];
     while (!stage.complete) await pause(300);
     found = await test(stage, line);
+    last = 0;
+    gaps = [];
     show();
   };
   return hide;

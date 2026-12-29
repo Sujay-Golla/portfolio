@@ -109,7 +109,7 @@ export function pace(renderer, { coarse, change, give }) {
     },
     end() { if (open) { gl.endQuery(clock.TIME_ELAPSED_EXT); asked.push(open); open = null; } },
     /** Everything has arrived, so slow pictures are the machine's own from here on. */
-    watch() { watching = true; load = null; },
+    watch() { if (!watching) { watching = true; load = null; } },
     /** Stay on one level, for testing. */
     pin(v) { pinned = true; ease = 1; if (open) this.end(); tier = clamp(v, 0, TOP); change(); },
   };

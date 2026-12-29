@@ -7,5 +7,5 @@ export const quality = {
   fine: !matchMedia('(pointer: coarse)').matches,
   /** Set for weak graphics cards, which take pictures at a slant less sharply. */
   lean: false,
-  set(v) { try { localStorage.setItem('graphics', v); sessionStorage.removeItem('3d'); localStorage.removeItem('room-slow'); } catch { /* private window */ } },
+  set(v) { try { localStorage.setItem('graphics', v); sessionStorage.removeItem('3d'); localStorage.removeItem('room-late'); } catch { /* private window */ } },
 };
